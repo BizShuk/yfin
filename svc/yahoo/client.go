@@ -42,7 +42,7 @@ func NewClient(httpClient *httpx.Client, baseURL string) *Client {
 		httpClient:        httpClient,
 		baseURL:           baseURL,
 		timeseriesBaseURL: "https://query2.finance.yahoo.com",
-		newsBaseURL:       "https://finance.yahoo.com",
+		newsBaseURL:       "https://nexus-finance-prod.media.yahoo.com",
 		crumb:             NewCrumbManager(httpClient, "", ""),
 	}
 }
