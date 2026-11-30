@@ -394,7 +394,6 @@ temp/
 scratch/
 samples/
 sample/
-example/
 docs/\_build/
 docs/build/
 site/

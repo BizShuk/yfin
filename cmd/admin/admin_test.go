@@ -1,18 +1,26 @@
 package admin
 
 import (
-	"strings"
 	"testing"
 
+	_ "github.com/bizshuk/yfin/config/example"
+	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/require"
 )
 
-func TestConfigHelpUsesCurrentCommandAndFlags(t *testing.T) {
-	cmd := newConfigCmd()
-	help := cmd.Use + "\n" + cmd.Long
+func TestRegisterMountsSDKConfigAndVersion(t *testing.T) {
+	root := &cobra.Command{Use: "yfin"}
+	Register(root)
 
-	require.Equal(t, "config", cmd.Use)
-	require.NotContains(t, strings.ToLower(help), "ampy-config")
-	require.NotContains(t, help, "--file")
-	require.Contains(t, help, "yfin --config ./config/effective.yaml config --print-effective")
+	cfgCmd, _, err := root.Find([]string{"config"})
+	require.NoError(t, err)
+	require.Equal(t, "config", cfgCmd.Use)
+
+	defaultCmd, _, err := root.Find([]string{"config", "default"})
+	require.NoError(t, err)
+	require.Equal(t, "default", defaultCmd.Use)
+
+	verCmd, _, err := root.Find([]string{"version"})
+	require.NoError(t, err)
+	require.Equal(t, "version", verCmd.Use)
 }

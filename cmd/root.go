@@ -13,9 +13,11 @@ package cmd
 
 import (
 	"fmt"
+	"os"
 
 	sdkconfig "github.com/bizshuk/gosdk/config"
 	"github.com/bizshuk/gosdk/metric"
+	"github.com/bizshuk/yfin/config/example"
 	"github.com/spf13/cobra"
 )
 
@@ -35,13 +37,23 @@ var RootCmd = &cobra.Command{
 支援同幣別驗證與本地匯出（JSON）；不執行跨幣別 FX 轉換。
 (The tool validates matching currencies and exports local JSON; cross-currency FX conversion is not available.)`,
 	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
-		// gosdk bootstrap: register ~/.config/yfin as an app metadata/search
-		// path and bind APP_* env (e.g. APP_LOG_LEVEL). The typed yfin YAML
-		// remains owned by config.Loader.
-		// gosdk/log's package init installs slog.Default at import time (this
-		// binary imports `log` via cmd/global.go's `var _ = log.GetLogLevel`),
-		// so any APP_LOG_LEVEL set on the process environment is honored at startup.
-		sdkconfig.Default(sdkconfig.WithAppName("yfin"))
+		// gosdk bootstrap: preserve caller service's app name if already set
+		// (so library consumers keep ~/.config/<caller>), and default to
+		// "yfin" when running the standalone yfin CLI.
+		appName := sdkconfig.GetAppName()
+		if appName == "" {
+			appName = "yfin"
+		}
+		opts := []sdkconfig.ConfigOption{
+			sdkconfig.WithAppName(appName),
+			sdkconfig.WithDefaultValue(string(example.Settings)),
+		}
+		if Global.ConfigFile != "" {
+			if info, err := os.Stat(Global.ConfigFile); err == nil && info.IsDir() {
+				opts = append(opts, sdkconfig.WithConfigDir(Global.ConfigFile))
+			}
+		}
+		sdkconfig.Default(opts...)
 		if Global.Concurrency < 0 {
 			return fmt.Errorf("--concurrency must be >= 0")
 		}

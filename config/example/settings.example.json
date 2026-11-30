@@ -1,0 +1,94 @@
+{
+  "app": {
+    "env": "dev",
+    "run_id": ""
+  },
+  "yahoo": {
+    "base_url": "https://query2.finance.yahoo.com",
+    "timeout_ms": 6000,
+    "idle_timeout_ms": 30000,
+    "max_conns_per_host": 64,
+    "user_agent": "yfin/1.x"
+  },
+  "concurrency": {
+    "global_workers": 64,
+    "per_host_workers": 32
+  },
+  "rate_limit": {
+    "per_host_qps": 5.0,
+    "per_host_burst": 5
+  },
+  "retry": {
+    "attempts": 5,
+    "base_ms": 250,
+    "max_delay_ms": 8000
+  },
+  "circuit_breaker": {
+    "window": 50,
+    "failure_threshold": 0.3,
+    "minimum_requests": 10,
+    "reset_timeout_ms": 30000
+  },
+  "markets": {
+    "allowed_intervals": [
+      "1d"
+    ],
+    "allowed_mics": [
+      "XNAS",
+      "XNYS",
+      "XNMS",
+      "NYQ",
+      "KSC",
+      "XETR",
+      "XTKS"
+    ],
+    "default_adjustment_policy": "split_dividend"
+  },
+  "fx": {
+    "provider": "none",
+    "target": "",
+    "cache_ttl_ms": 60000,
+    "rate_scale": 8,
+    "rounding": "half_up",
+    "yahoo_web": {
+      "qps": 0.5,
+      "burst": 1,
+      "timeout_ms": 5000,
+      "backoff_attempts": 4,
+      "backoff_base_ms": 250,
+      "backoff_max_delay_ms": 4000,
+      "circuit_reset_ms": 30000
+    }
+  },
+  "scrape": {
+    "enabled": true,
+    "robots_policy": "enforce",
+    "cache_ttl_ms": 60000,
+    "endpoints": {
+      "key_statistics": true,
+      "financials": true,
+      "analysis": true,
+      "profile": true,
+      "news": true
+    }
+  },
+  "observability": {
+    "logs": {
+      "level": "info"
+    },
+    "metrics": {
+      "prometheus": {
+        "enabled": true,
+        "addr": ":9090"
+      }
+    },
+    "tracing": {
+      "otlp": {
+        "enabled": true,
+        "endpoint": "http://localhost:4317",
+        "sample_ratio": 0.05
+      }
+    }
+  },
+  "secrets": []
+}

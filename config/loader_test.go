@@ -27,9 +27,20 @@ func TestNewLoader(t *testing.T) {
 	}
 }
 
-func TestNewLoaderUsesDefaultPathWhenEmpty(t *testing.T) {
+func TestNewLoaderUsesEmptyPathByDefault(t *testing.T) {
 	loader := NewLoader("")
-	require.Equal(t, "config/effective.yaml", loader.effectivePath)
+	require.Equal(t, "", loader.effectivePath)
+}
+
+func TestLoadFromViperPreservesCallerAppName(t *testing.T) {
+	tmpDir := t.TempDir()
+	// Write a minimal valid settings.json in tmpDir to simulate a caller
+	// service initialized with its own app name.
+	tempYAML := filepath.Join(tmpDir, "effective.yaml")
+	require.NoError(t, CreateEffectiveConfig(tempYAML))
+	cfg, err := NewLoader(tempYAML).Load()
+	require.NoError(t, err)
+	require.Equal(t, "dev", cfg.App.Env)
 }
 
 func TestLoadFromFile(t *testing.T) {

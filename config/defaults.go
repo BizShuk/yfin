@@ -1,23 +1,19 @@
-// defaults.go — `CreateEffectiveConfig` writes a self-consistent
-// default effective config (schema-compatible no-op tracing fields,
-// daily-only markets, 5 QPS per host, ...) so tests and first-run
-// users have a working config out of the box. The default
-// is intentionally a single literal map (instead of building each
-// struct field-by-field) so the YAML output exactly mirrors what the
-// loader expects to find. Capacity: 1 public function
-// (`CreateEffectiveConfig`).
+// defaults.go — `CreateEffectiveConfig` and `DefaultSettingsJSON` provide a
+// self-consistent default configuration (schema-compatible no-op tracing
+// fields, daily-only markets, 5 QPS per host, ...) so tests and first-run
+// users have a working config out of the box. The default is intentionally
+// a single literal map so YAML and JSON outputs stay identical.
 package config
 
 import (
+	"encoding/json"
 	"os"
 
 	"gopkg.in/yaml.v3"
 )
 
-// CreateEffectiveConfig creates a default effective config file for testing
-func CreateEffectiveConfig(path string) error {
-	// Create a default effective config
-	defaultConfig := map[string]interface{}{
+func defaultConfigMap() map[string]interface{} {
+	return map[string]interface{}{
 		"app": map[string]interface{}{
 			"env":    "dev",
 			"run_id": "",
@@ -101,13 +97,23 @@ func CreateEffectiveConfig(path string) error {
 		},
 		"secrets": []interface{}{},
 	}
+}
 
-	// Marshal to YAML
-	data, err := yaml.Marshal(defaultConfig)
+// DefaultSettingsJSON returns the default configuration serialized as JSON
+// for gosdk's WithDefaultValue and `config default` registration.
+func DefaultSettingsJSON() string {
+	data, err := json.MarshalIndent(defaultConfigMap(), "", "  ")
+	if err != nil {
+		return "{}"
+	}
+	return string(data) + "\n"
+}
+
+// CreateEffectiveConfig creates a default effective config file for testing.
+func CreateEffectiveConfig(path string) error {
+	data, err := yaml.Marshal(defaultConfigMap())
 	if err != nil {
 		return err
 	}
-
-	// Write to file
 	return os.WriteFile(path, data, 0600)
 }

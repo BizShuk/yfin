@@ -12,16 +12,14 @@ import (
 	"os"
 	"strings"
 
+	"github.com/go-viper/mapstructure/v2"
+	"github.com/spf13/viper"
 	"gopkg.in/yaml.v3"
 )
 
-// DefaultEffectivePath is the repository-relative configuration used when a
-// caller does not provide --config.
-const DefaultEffectivePath = "config/effective.yaml"
-
-// loadYAMLFile reads the YAML file at path into a generic map, replacing the
-// former ampy-config Loader which only provided os.ReadFile+yaml.Unmarshal
-// under the hood (no secret injection / multi-file merge / hot-reload).
+// loadYAMLFile reads the YAML or JSON file at path into a generic map,
+// replacing the former ampy-config Loader which only provided
+// os.ReadFile+yaml.Unmarshal under the hood.
 func loadYAMLFile(path string) (map[string]interface{}, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -37,29 +35,43 @@ func loadYAMLFile(path string) (map[string]interface{}, error) {
 	return out, nil
 }
 
-// Loader handles configuration loading from the effective YAML file
+// Loader handles configuration loading from viper (populated by gosdk/config)
+// or an explicit YAML/JSON file path.
 type Loader struct {
 	effectivePath string
 	config        *Config
 }
 
-// NewLoader creates a new configuration loader
+// NewLoader creates a new configuration loader. When effectivePath is empty
+// or a directory, Load reads from viper's merged settings.
 func NewLoader(effectivePath string) *Loader {
-	if effectivePath == "" {
-		effectivePath = DefaultEffectivePath
-	}
-
 	return &Loader{
 		effectivePath: effectivePath,
 	}
 }
 
-// loadEffectiveMap reads the effective YAML file and interpolates environment
-// variables before handing the raw map to a caller-specific processing path.
+// loadEffectiveMap reads the configuration map from an explicit file path or
+// from viper's merged settings and interpolates environment variables.
 func (l *Loader) loadEffectiveMap() (map[string]interface{}, error) {
-	configMap, err := loadYAMLFile(l.effectivePath)
-	if err != nil {
-		return nil, fmt.Errorf("failed to load effective config: %w", err)
+	var configMap map[string]interface{}
+	useViper := l.effectivePath == ""
+	if !useViper {
+		if info, err := os.Stat(l.effectivePath); err == nil && info.IsDir() {
+			useViper = true
+		}
+	}
+
+	if useViper {
+		configMap = viper.AllSettings()
+		if len(configMap) == 0 {
+			return nil, fmt.Errorf("failed to load effective config: no configuration loaded in viper")
+		}
+	} else {
+		var err error
+		configMap, err = loadYAMLFile(l.effectivePath)
+		if err != nil {
+			return nil, fmt.Errorf("failed to load effective config: %w", err)
+		}
 	}
 
 	l.interpolateEnvVars(configMap)
@@ -160,14 +172,16 @@ func (l *Loader) interpolateString(str string) string {
 
 // mapToConfig converts a map to our Config struct
 func (l *Loader) mapToConfig(configMap map[string]interface{}) (*Config, error) {
-	// Marshal to YAML and unmarshal to struct
-	data, err := yaml.Marshal(configMap)
+	var config Config
+	decoder, err := mapstructure.NewDecoder(&mapstructure.DecoderConfig{
+		Result:           &config,
+		TagName:          "yaml",
+		WeaklyTypedInput: true,
+	})
 	if err != nil {
 		return nil, err
 	}
-
-	var config Config
-	if err := yaml.Unmarshal(data, &config); err != nil {
+	if err := decoder.Decode(configMap); err != nil {
 		return nil, err
 	}
 	applyConcurrencyDefaults(configMap, &config.Concurrency)

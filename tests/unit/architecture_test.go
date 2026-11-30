@@ -56,6 +56,8 @@ func internalImportAllowed(pkg, imported string) bool {
 		return strings.HasPrefix(imported, modulePath+"/cmd")
 	case pkg == modulePath+"/model":
 		return false
+	case pkg == modulePath+"/config/example":
+		return false
 	case pkg == modulePath+"/config":
 		return imported == modulePath+"/utils/httpx"
 	case pkg == modulePath+"/utils/httpx":
@@ -74,6 +76,7 @@ func internalImportAllowed(pkg, imported string) bool {
 		return imported == modulePath+"/model"
 	case pkg == modulePath+"/cmd/soak":
 		return imported == modulePath+"/config" ||
+			imported == modulePath+"/config/example" ||
 			imported == modulePath+"/facade" ||
 			imported == modulePath+"/model" ||
 			imported == modulePath+"/utils/httpx"
@@ -81,6 +84,7 @@ func internalImportAllowed(pkg, imported string) bool {
 		return imported == modulePath+"/cmd" ||
 			imported == modulePath+"/cmd/format" ||
 			imported == modulePath+"/config" ||
+			imported == modulePath+"/config/example" ||
 			imported == modulePath+"/facade" ||
 			imported == modulePath+"/model" ||
 			imported == modulePath+"/utils/cache" ||
