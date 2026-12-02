@@ -42,10 +42,11 @@ var (
 	ErrTruncated = errors.New("mops: truncated response")
 )
 
-// Client fetches MOPS summary reports through an httpx caller. The caller
-// must send Accept-Encoding: gzip; MOPS cuts uncompressed pages short.
+// Client fetches MOPS summary and statement reports through an httpx transport.
+// Callers must send Accept-Encoding: gzip; MOPS cuts uncompressed pages short.
 type Client struct {
 	caller  httpx.Caller
+	doer    HTTPDoer
 	baseURL string
 }
 
@@ -54,17 +55,15 @@ func NewClient(caller httpx.Caller, baseURL string) *Client {
 	if baseURL == "" {
 		baseURL = BaseURL
 	}
-	return &Client{caller: caller, baseURL: strings.TrimRight(baseURL, "/")}
+	c := &Client{caller: caller, baseURL: strings.TrimRight(baseURL, "/")}
+	if doer, ok := caller.(HTTPDoer); ok {
+		c.doer = doer
+	}
+	return c
 }
 
-// ValidateRequest checks report, market, Gregorian year and season.
-func ValidateRequest(report, market string, year, season int) error {
-	if _, ok := Reports[report]; !ok {
-		return fmt.Errorf("mops: unknown report %q", report)
-	}
-	if _, ok := Markets[market]; !ok {
-		return fmt.Errorf("mops: unknown market %q (sii or otc)", market)
-	}
+// ValidateYearSeason checks that year is Gregorian (> 1911) and season is 1-4.
+func ValidateYearSeason(year, season int) error {
 	if year <= rocYearOffset {
 		return fmt.Errorf("mops: year %d must be Gregorian", year)
 	}
@@ -72,6 +71,17 @@ func ValidateRequest(report, market string, year, season int) error {
 		return fmt.Errorf("mops: season %d must be 1-4", season)
 	}
 	return nil
+}
+
+// ValidateRequest checks summary report, market, Gregorian year and season.
+func ValidateRequest(report, market string, year, season int) error {
+	if _, ok := Reports[report]; !ok {
+		return fmt.Errorf("mops: unknown report %q", report)
+	}
+	if _, ok := Markets[market]; !ok {
+		return fmt.Errorf("mops: unknown market %q (sii or otc)", market)
+	}
+	return ValidateYearSeason(year, season)
 }
 
 // FetchSummary downloads and parses one summary report page.

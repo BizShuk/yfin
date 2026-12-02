@@ -8,20 +8,21 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 )
 
-// ErrBodyTooLarge is returned by readBody (and therefore Caller.Get) when a
+// ErrBodyTooLarge is returned by ReadBody (and therefore Caller.Get) when a
 // response body, after gzip decoding, exceeds Config.MaxBodyBytes.
 var ErrBodyTooLarge = errors.New("httpx: response body exceeds MaxBodyBytes")
 
-// readBody consumes resp.Body, transparently decoding gzip when the
+// ReadBody consumes resp.Body, transparently decoding gzip when the
 // Content-Encoding header advertises it, and applying a hard byte cap when
 // maxBytes > 0. The caller must not use resp.Body after this returns.
-func readBody(resp *http.Response, maxBytes int64) ([]byte, error) {
+func ReadBody(resp *http.Response, maxBytes int64) ([]byte, error) {
 	defer resp.Body.Close()
 
 	var reader io.Reader = resp.Body
-	if resp.Header.Get("Content-Encoding") == "gzip" {
+	if strings.EqualFold(resp.Header.Get("Content-Encoding"), "gzip") {
 		gz, err := gzip.NewReader(resp.Body)
 		if err != nil {
 			return nil, fmt.Errorf("httpx: gzip reader: %w", err)
@@ -45,4 +46,8 @@ func readBody(resp *http.Response, maxBytes int64) ([]byte, error) {
 		return nil, ErrBodyTooLarge
 	}
 	return body, nil
+}
+
+func readBody(resp *http.Response, maxBytes int64) ([]byte, error) {
+	return ReadBody(resp, maxBytes)
 }

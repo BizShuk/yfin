@@ -182,6 +182,13 @@ func (c *Client) Do(ctx context.Context, req *http.Request) (*http.Response, err
 	startTime := time.Now()
 
 	for attempt := 0; attempt < c.config.MaxAttempts; attempt++ {
+		if attempt > 0 && req.GetBody != nil {
+			body, err := req.GetBody()
+			if err != nil {
+				return nil, fmt.Errorf("httpx: rewind request body: %w", err)
+			}
+			req.Body = body
+		}
 		// Execute request with the shared client
 		resp, err := c.httpClient.Do(req.WithContext(ctx))
 		if err != nil {

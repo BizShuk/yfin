@@ -197,6 +197,59 @@ func TestClientRetryReplaysPOSTBody(t *testing.T) {
 	require.Equal(t, []string{string(payload), string(payload)}, bodies)
 }
 
+type oneShotBody struct {
+	data   []byte
+	offset int
+	closed bool
+}
+
+func (b *oneShotBody) Read(p []byte) (int, error) {
+	if b.closed || b.offset >= len(b.data) {
+		return 0, io.EOF
+	}
+	n := copy(p, b.data[b.offset:])
+	b.offset += n
+	return n, nil
+}
+
+func (b *oneShotBody) Close() error {
+	b.closed = true
+	return nil
+}
+
+func TestClientRetryCallsGetBodyForNonRewindablePOSTBody(t *testing.T) {
+	var bodies []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		require.NoError(t, err)
+		bodies = append(bodies, string(body))
+		if len(bodies) == 1 {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+
+	config := DefaultConfig()
+	config.MaxAttempts = 2
+	config.BackoffBaseMs = 1
+	config.BackoffJitterMs = 0
+	client := NewClient(config)
+	payload := []byte(`{"companyId":"2330","year":"110","season":"1"}`)
+	req, err := http.NewRequest(http.MethodPost, server.URL, &oneShotBody{data: payload})
+	require.NoError(t, err)
+	req.ContentLength = int64(len(payload))
+	req.GetBody = func() (io.ReadCloser, error) {
+		return &oneShotBody{data: payload}, nil
+	}
+
+	resp, err := client.Do(context.Background(), req)
+	require.NoError(t, err)
+	require.NoError(t, resp.Body.Close())
+	require.Equal(t, []string{string(payload), string(payload)}, bodies)
+}
+
 func TestClientCircuitBreaker(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)

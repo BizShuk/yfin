@@ -16,3 +16,21 @@ type MopsTable struct {
 	Columns []string   `json:"columns"`
 	Rows    [][]string `json:"rows"`
 }
+
+// MopsCashFlow is one company's MOPS t164sb05 cash flow statement for one
+// fiscal quarter. Cells in ReportList are the published YTD strings
+// (amounts are 仟元, indented with \u3000); consumers own parsing.
+type MopsCashFlow struct {
+	CompanyID  string      `json:"companyId"`
+	Year       int         `json:"year"`
+	Season     int         `json:"season"`
+	ReportType string      `json:"reportType"`
+	Titles     []MopsTitle `json:"titles"`
+	ReportList [][]string  `json:"reportList"`
+}
+
+// MopsTitle represents one column header entry in MOPS t164sb05 titles.
+type MopsTitle struct {
+	Main string      `json:"main"`
+	Sub  []MopsTitle `json:"sub,omitempty"`
+}
