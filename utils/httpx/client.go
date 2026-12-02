@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	gohttp "github.com/bizshuk/gosdk/v2/http"
 	"github.com/bizshuk/yfin/utils/obsv"
 )
 
@@ -150,15 +151,29 @@ func (c *Client) Do(ctx context.Context, req *http.Request) (*http.Response, err
 
 	// Circuit state is isolated by upstream authority and optional logical
 	// request group. The request context is the group source.
-	group := circuitGroupFromContext(req.Context())
+	group := gohttp.CircuitGroupFromContext(req.Context())
 	breaker := c.circuitBreakers.forRequest(req.URL.Host, group)
 	if !breaker.Allow() {
 		obsv.RecordRequest(endpoint, "error", "circuit_open")
 		obsv.RecordSpanError(span, ErrCircuitOpen)
 		return nil, ErrCircuitOpen
 	}
-	outcome := circuitOutcomeNeutral
-	defer func() { breaker.record(outcome) }()
+	const (
+		outcomeNeutral = iota
+		outcomeSuccess
+		outcomeFailure
+	)
+	outcome := outcomeNeutral
+	defer func() {
+		switch outcome {
+		case outcomeSuccess:
+			breaker.RecordSuccess()
+		case outcomeFailure:
+			breaker.RecordFailure()
+		default:
+			breaker.RecordNeutral()
+		}
+	}()
 
 	// Rate limiting is isolated per upstream hostname. Registered profiles
 	// override the client fallback without changing breaker identity.
@@ -201,7 +216,7 @@ func (c *Client) Do(ctx context.Context, req *http.Request) (*http.Response, err
 
 			if !c.shouldRetry(err, attempt) {
 				if ctx.Err() == nil {
-					outcome = circuitOutcomeFailure
+					outcome = outcomeFailure
 				}
 				obsv.RecordRequest(endpoint, "error", "network_error")
 				obsv.RecordRequestLatency(endpoint, time.Since(startTime))
@@ -226,7 +241,7 @@ func (c *Client) Do(ctx context.Context, req *http.Request) (*http.Response, err
 				// Check if this is actually a success or a failure we can't retry
 				if c.isSuccessResponse(resp) {
 					// Success
-					outcome = circuitOutcomeSuccess
+					outcome = outcomeSuccess
 					obsv.RecordRequest(endpoint, "success", fmt.Sprintf("%d", resp.StatusCode))
 					obsv.RecordRequestLatency(endpoint, time.Since(startTime))
 					obsv.UpdateIngestFetchSpan(span, resp.StatusCode, resp.ContentLength, time.Since(startTime))
@@ -244,9 +259,9 @@ func (c *Client) Do(ctx context.Context, req *http.Request) (*http.Response, err
 					// A received response proves upstream availability unless it is
 					// a rate-limit or server-side failure.
 					if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
-						outcome = circuitOutcomeFailure
+						outcome = outcomeFailure
 					} else {
-						outcome = circuitOutcomeSuccess
+						outcome = outcomeSuccess
 					}
 
 					obsv.RecordRequest(endpoint, "error", fmt.Sprintf("%d", resp.StatusCode))
@@ -282,7 +297,7 @@ func (c *Client) Do(ctx context.Context, req *http.Request) (*http.Response, err
 	}
 
 	if ctx.Err() == nil {
-		outcome = circuitOutcomeFailure
+		outcome = outcomeFailure
 	}
 	obsv.RecordRequest(endpoint, "error", "max_attempts")
 	obsv.RecordRequestLatency(endpoint, time.Since(startTime))
@@ -354,84 +369,6 @@ func (c *Client) calculateBackoff(attempt int) time.Duration {
 	}
 
 	return totalDelay
-}
-
-// RateLimiter implements a token bucket rate limiter
-type RateLimiter struct {
-	tokens   float64
-	capacity float64
-	rate     float64
-	lastTime time.Time
-	now      func() time.Time
-	mu       sync.Mutex
-}
-
-// NewRateLimiter creates a new rate limiter
-func NewRateLimiter(qps float64, burst int) *RateLimiter {
-	if qps <= 0 {
-		panic("httpx: rate limit qps must be greater than zero")
-	}
-	if burst <= 0 {
-		panic("httpx: rate limit burst must be greater than zero")
-	}
-	now := time.Now
-	return &RateLimiter{
-		tokens:   float64(burst),
-		capacity: float64(burst),
-		rate:     qps,
-		lastTime: now(),
-		now:      now,
-	}
-}
-
-// Wait blocks until a token is available
-func (r *RateLimiter) Wait(ctx context.Context) error {
-	r.mu.Lock()
-
-	now := r.now()
-	if now.After(r.lastTime) {
-		elapsed := now.Sub(r.lastTime)
-		r.tokens += r.rate * elapsed.Seconds()
-		if r.tokens > r.capacity {
-			r.tokens = r.capacity
-		}
-		r.lastTime = now
-	}
-
-	// Check if we have a token available
-	if r.tokens >= 1.0 {
-		r.tokens -= 1.0
-		r.mu.Unlock()
-		return nil
-	}
-
-	// Reserve the next token while holding the lock. lastTime may move into
-	// the future so concurrent waiters queue behind this reservation instead
-	// of waking together and exceeding the configured QPS.
-	base := now
-	deficit := 1.0 - r.tokens
-	if r.lastTime.After(now) {
-		base = r.lastTime
-		deficit = 1.0
-	}
-	delay := time.Duration(math.Ceil(deficit / r.rate * float64(time.Second)))
-	readyAt := base.Add(delay)
-	waitTime := readyAt.Sub(now)
-	r.tokens = 0
-	r.lastTime = readyAt
-
-	// Release the lock before waiting
-	r.mu.Unlock()
-
-	// Wait with context cancellation
-	timer := time.NewTimer(waitTime)
-	defer timer.Stop()
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-timer.C:
-		return nil
-	}
 }
 
 // Jar returns the cookie jar used by this client.

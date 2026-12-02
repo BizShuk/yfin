@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	gohttp "github.com/bizshuk/gosdk/v2/http"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -34,8 +35,8 @@ func TestCircuitBreakerRegistryIsolatesHosts(t *testing.T) {
 
 	require.NotSame(t, a, b)
 	a.RecordFailure()
-	assert.Equal(t, StateOpen, a.State())
-	assert.Equal(t, StateClosed, b.State())
+	assert.Equal(t, gohttp.StateOpen, a.State())
+	assert.Equal(t, gohttp.StateClosed, b.State())
 }
 
 func TestCircuitBreakerRegistrySnapshotsConfig(t *testing.T) {
@@ -49,7 +50,7 @@ func TestCircuitBreakerRegistrySnapshotsConfig(t *testing.T) {
 
 	breaker := registry.forHost("finance.yahoo.com")
 	breaker.RecordFailure()
-	assert.Equal(t, StateOpen, breaker.State())
+	assert.Equal(t, gohttp.StateOpen, breaker.State())
 }
 
 func TestCircuitBreakerRegistryReusesNormalizedGroup(t *testing.T) {
@@ -78,7 +79,7 @@ func TestCircuitBreakerRegistryIsolatesGroupsOnSameHost(t *testing.T) {
 	require.NotSame(t, auth, ungrouped)
 	assert.Same(t, ungrouped, registry.forRequest("query2.finance.yahoo.com", ""))
 	auth.RecordFailure()
-	assert.Equal(t, StateOpen, auth.State())
-	assert.Equal(t, StateClosed, chart.State())
-	assert.Equal(t, StateClosed, ungrouped.State())
+	assert.Equal(t, gohttp.StateOpen, auth.State())
+	assert.Equal(t, gohttp.StateClosed, chart.State())
+	assert.Equal(t, gohttp.StateClosed, ungrouped.State())
 }

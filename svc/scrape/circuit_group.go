@@ -4,11 +4,11 @@ package scrape
 import (
 	"context"
 
-	"github.com/bizshuk/yfin/utils/httpx"
+	gohttp "github.com/bizshuk/gosdk/v2/http"
 )
 
 const circuitGroupYahooWeb = "yahoo-web"
 
 func yahooWebCircuitContext(ctx context.Context) context.Context {
-	return httpx.WithCircuitGroup(ctx, circuitGroupYahooWeb)
+	return gohttp.WithCircuitGroup(ctx, circuitGroupYahooWeb)
 }

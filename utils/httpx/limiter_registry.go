@@ -3,19 +3,21 @@ package httpx
 import (
 	"strings"
 	"sync"
+
+	gohttp "github.com/bizshuk/gosdk/v2/http"
 )
 
-// rateLimiterRegistry owns one token bucket per normalized upstream host.
+// rateLimiterRegistry owns one gosdk token bucket per normalized upstream host.
 type rateLimiterRegistry struct {
 	mu       sync.Mutex
-	limiters map[string]*RateLimiter
+	limiters map[string]*gohttp.RateLimiter
 }
 
 func newRateLimiterRegistry() *rateLimiterRegistry {
-	return &rateLimiterRegistry{limiters: make(map[string]*RateLimiter)}
+	return &rateLimiterRegistry{limiters: make(map[string]*gohttp.RateLimiter)}
 }
 
-func (r *rateLimiterRegistry) forHost(host string, qps float64, burst int) *RateLimiter {
+func (r *rateLimiterRegistry) forHost(host string, qps float64, burst int) *gohttp.RateLimiter {
 	key := normalizeProfileHost(host)
 	if key == "" {
 		key = strings.ToLower(strings.TrimSpace(host))
@@ -26,7 +28,10 @@ func (r *rateLimiterRegistry) forHost(host string, qps float64, burst int) *Rate
 	if limiter, ok := r.limiters[key]; ok {
 		return limiter
 	}
-	limiter := NewRateLimiter(qps, burst)
+	limiter, err := gohttp.NewRateLimiter(gohttp.WithQPS(qps), gohttp.WithBurst(burst))
+	if err != nil {
+		panic(err)
+	}
 	r.limiters[key] = limiter
 	return limiter
 }

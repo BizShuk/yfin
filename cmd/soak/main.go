@@ -7,7 +7,7 @@ import (
 	"os"
 	"time"
 
-	sdkconfig "github.com/bizshuk/gosdk/config"
+	sdkconfig "github.com/bizshuk/gosdk/v2/config"
 	"github.com/bizshuk/yfin/config"
 	"github.com/bizshuk/yfin/config/example"
 	"github.com/spf13/cobra"

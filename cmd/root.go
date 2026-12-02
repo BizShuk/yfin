@@ -15,8 +15,8 @@ import (
 	"fmt"
 	"os"
 
-	sdkconfig "github.com/bizshuk/gosdk/config"
-	"github.com/bizshuk/gosdk/metric"
+	sdkconfig "github.com/bizshuk/gosdk/v2/config"
+	"github.com/bizshuk/gosdk/v2/metric"
 	"github.com/bizshuk/yfin/config/example"
 	"github.com/spf13/cobra"
 )

@@ -11,7 +11,7 @@ package cmd
 import (
 	"time"
 
-	"github.com/bizshuk/gosdk/log"
+	"github.com/bizshuk/gosdk/v2/log"
 )
 
 // _ keeps gosdk/log referenced at compile time — its package-level init()

@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	sdkconfig "github.com/bizshuk/gosdk/config"
+	sdkconfig "github.com/bizshuk/gosdk/v2/config"
 	"github.com/bizshuk/yfin/facade"
 	"github.com/spf13/cobra"
 )

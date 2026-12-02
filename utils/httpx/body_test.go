@@ -6,11 +6,9 @@ import (
 	"compress/gzip"
 	"context"
 	"errors"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"strings"
 	"testing"
 	"time"
 )
@@ -153,39 +151,6 @@ func TestGet_DefaultNoBodyCap(t *testing.T) {
 	}
 	if len(body) != payload {
 		t.Fatalf("expected %d bytes, got %d", payload, len(body))
-	}
-}
-
-// TestReadBody_DirectGzipEncoding covers readBody without going through Caller.
-func TestReadBody_DirectGzipEncoding(t *testing.T) {
-	want := []byte("plain-text-payload")
-	var buf bytes.Buffer
-	gz := gzip.NewWriter(&buf)
-	_, _ = gz.Write(want)
-	_ = gz.Close()
-
-	resp := &http.Response{
-		Body:   io.NopCloser(&buf),
-		Header: http.Header{"Content-Encoding": []string{"gzip"}},
-	}
-	body, err := readBody(resp, 0)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if !bytes.Equal(body, want) {
-		t.Fatalf("expected %q, got %q", want, body)
-	}
-}
-
-// TestReadBody_DirectTooLarge covers readBody's size-cap path on plain bodies.
-func TestReadBody_DirectTooLarge(t *testing.T) {
-	resp := &http.Response{
-		Body:   io.NopCloser(strings.NewReader(strings.Repeat("x", 2048))),
-		Header: http.Header{},
-	}
-	_, err := readBody(resp, 1024)
-	if !errors.Is(err, ErrBodyTooLarge) {
-		t.Fatalf("expected ErrBodyTooLarge, got %v", err)
 	}
 }
 

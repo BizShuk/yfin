@@ -5,7 +5,7 @@ package admin
 import (
 	"fmt"
 
-	sdkcmd "github.com/bizshuk/gosdk/cmd"
+	sdkcmd "github.com/bizshuk/gosdk/v2/cmd"
 	"github.com/bizshuk/yfin/cmd"
 	"github.com/spf13/cobra"
 )

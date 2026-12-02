@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 
+	gohttp "github.com/bizshuk/gosdk/v2/http"
 	"github.com/bizshuk/yfin/model"
 	"github.com/bizshuk/yfin/utils/httpx"
 )
@@ -117,7 +118,7 @@ func (c *Client) FetchCashFlow(
 			companyID, year, season, resp.StatusCode, strings.TrimSpace(string(snippet)))
 	}
 
-	body, err := httpx.ReadBody(resp, 0)
+	body, err := gohttp.ReadBody(resp)
 	if err != nil {
 		return nil, fmt.Errorf("mops: t164sb05 %s %dQ%d: %w", companyID, year, season, err)
 	}

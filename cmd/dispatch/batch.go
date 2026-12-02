@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	sdkconfig "github.com/bizshuk/gosdk/config"
+	sdkconfig "github.com/bizshuk/gosdk/v2/config"
 	rootcmd "github.com/bizshuk/yfin/cmd"
 	"github.com/bizshuk/yfin/facade"
 	"github.com/bizshuk/yfin/utils/cache"

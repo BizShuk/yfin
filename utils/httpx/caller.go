@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"net/url"
 	"time"
+
+	gohttp "github.com/bizshuk/gosdk/v2/http"
 )
 
 // ctxMetaKey is the unexported context key used by `Get` to thread the
@@ -97,7 +99,7 @@ func (c *Client) Get(ctx context.Context, target string, query url.Values) ([]by
 	if profile, ok := c.profileForHost(req.URL.Hostname()); ok {
 		maxBody = profile.MaxBody
 	}
-	body, err := readBody(resp, maxBody)
+	body, err := gohttp.ReadBody(resp, gohttp.WithMaxBodyBytes(maxBody))
 	meta.Bytes = len(body)
 	return body, meta, err
 }

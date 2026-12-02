@@ -4,7 +4,6 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -19,58 +18,6 @@ func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
 	return f(req)
 }
 
-func TestRateLimiterFractionalQPS(t *testing.T) {
-	t.Parallel()
-
-	now := time.Unix(1_700_000_000, 0)
-	limiter := NewRateLimiter(0.7, 1)
-	limiter.now = func() time.Time { return now }
-	limiter.lastTime = now
-
-	require.NoError(t, limiter.Wait(context.Background()))
-	now = now.Add(2 * time.Second)
-	require.NoError(t, limiter.Wait(context.Background()))
-	assert.InDelta(t, 0.7, limiter.rate, 0.000001)
-}
-
-func TestNewRateLimiterRejectsNonPositiveConfig(t *testing.T) {
-	t.Parallel()
-
-	assert.PanicsWithValue(t, "httpx: rate limit qps must be greater than zero", func() {
-		NewRateLimiter(0, 1)
-	})
-	assert.PanicsWithValue(t, "httpx: rate limit burst must be greater than zero", func() {
-		NewRateLimiter(1, 0)
-	})
-}
-
-func TestRateLimiterQueuesConcurrentWaiters(t *testing.T) {
-	limiter := NewRateLimiter(20, 1)
-	require.NoError(t, limiter.Wait(context.Background()))
-
-	started := time.Now()
-	type waitResult struct {
-		duration time.Duration
-		err      error
-	}
-	completed := make(chan waitResult, 2)
-	for range 2 {
-		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
-			defer cancel()
-			err := limiter.Wait(ctx)
-			completed <- waitResult{duration: time.Since(started), err: err}
-		}()
-	}
-
-	first, second := <-completed, <-completed
-	require.NoError(t, first.err)
-	require.NoError(t, second.err)
-	times := []time.Duration{first.duration, second.duration}
-	sort.Slice(times, func(i, j int) bool { return times[i] < times[j] })
-	assert.GreaterOrEqual(t, times[1]-times[0], 30*time.Millisecond)
-}
-
 func TestRateLimiterRegistryIsolatesHosts(t *testing.T) {
 	t.Parallel()
 
@@ -81,7 +28,6 @@ func TestRateLimiterRegistryIsolatesHosts(t *testing.T) {
 
 	assert.Same(t, hostA, hostAAgain)
 	assert.NotSame(t, hostA, hostB)
-	assert.InDelta(t, 0.7, hostB.rate, 0.000001)
 
 	require.NoError(t, hostA.Wait(context.Background()))
 	require.NoError(t, hostB.Wait(context.Background()))

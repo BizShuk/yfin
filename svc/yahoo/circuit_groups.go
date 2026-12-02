@@ -5,7 +5,7 @@ package yahoo
 import (
 	"context"
 
-	"github.com/bizshuk/yfin/utils/httpx"
+	gohttp "github.com/bizshuk/gosdk/v2/http"
 )
 
 const (
@@ -18,5 +18,5 @@ const (
 )
 
 func circuitContext(ctx context.Context, group string) context.Context {
-	return httpx.WithCircuitGroup(ctx, group)
+	return gohttp.WithCircuitGroup(ctx, group)
 }

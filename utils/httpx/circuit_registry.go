@@ -4,12 +4,14 @@ package httpx
 import (
 	"strings"
 	"sync"
+
+	gohttp "github.com/bizshuk/gosdk/v2/http"
 )
 
 type circuitBreakerRegistry struct {
 	mu       sync.Mutex
-	breakers map[circuitBreakerKey]*CircuitBreaker
-	new      func() *CircuitBreaker
+	breakers map[circuitBreakerKey]*gohttp.CircuitBreaker
+	new      func() *gohttp.CircuitBreaker
 }
 
 type circuitBreakerKey struct {
@@ -25,28 +27,27 @@ func newCircuitBreakerRegistry(config *Config) *circuitBreakerRegistry {
 	minimumRequests := config.MinimumRequests
 	resetTimeout := config.ResetTimeout
 
-	var factory func() *CircuitBreaker
+	var factory func() *gohttp.CircuitBreaker
 	if failureThreshold > 0 {
-		factory = func() *CircuitBreaker {
-			return NewCircuitBreaker(
-				window,
-				failureThreshold,
-				resetTimeout,
+		factory = func() *gohttp.CircuitBreaker {
+			return gohttp.NewCircuitBreaker(
+				gohttp.WithCircuitWindow(window),
+				gohttp.WithFailureThreshold(failureThreshold),
+				gohttp.WithResetTimeout(resetTimeout),
 			)
 		}
 	} else {
-		factory = func() *CircuitBreaker {
-			return NewFailureRateCircuitBreaker(
-				window,
-				failureRateThreshold,
-				minimumRequests,
-				resetTimeout,
+		factory = func() *gohttp.CircuitBreaker {
+			return gohttp.NewCircuitBreaker(
+				gohttp.WithCircuitWindow(window),
+				gohttp.WithFailureRate(failureRateThreshold, minimumRequests),
+				gohttp.WithResetTimeout(resetTimeout),
 			)
 		}
 	}
 
 	return &circuitBreakerRegistry{
-		breakers: make(map[circuitBreakerKey]*CircuitBreaker),
+		breakers: make(map[circuitBreakerKey]*gohttp.CircuitBreaker),
 		new:      factory,
 	}
 }
@@ -67,10 +68,10 @@ func normalizeCircuitConfig(config *Config) {
 	}
 }
 
-func (r *circuitBreakerRegistry) forRequest(authority, group string) *CircuitBreaker {
+func (r *circuitBreakerRegistry) forRequest(authority, group string) *gohttp.CircuitBreaker {
 	key := circuitBreakerKey{
 		authority: strings.ToLower(strings.TrimSpace(authority)),
-		group:     normalizeCircuitGroup(group),
+		group:     strings.ToLower(strings.TrimSpace(group)),
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -83,6 +84,6 @@ func (r *circuitBreakerRegistry) forRequest(authority, group string) *CircuitBre
 	return breaker
 }
 
-func (r *circuitBreakerRegistry) forHost(host string) *CircuitBreaker {
+func (r *circuitBreakerRegistry) forHost(host string) *gohttp.CircuitBreaker {
 	return r.forRequest(host, "")
 }

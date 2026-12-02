@@ -4,6 +4,8 @@ package httpx
 import (
 	"errors"
 	"fmt"
+
+	gohttp "github.com/bizshuk/gosdk/v2/http"
 )
 
 // Error types for HTTP operations
@@ -13,7 +15,8 @@ var (
 	ErrDecode            = errors.New("decode error")
 	ErrClientConfig      = errors.New("client configuration error")
 	ErrRateLimited       = errors.New("rate limited")
-	ErrCircuitOpen       = errors.New("circuit breaker is open")
+	ErrCircuitOpen       = gohttp.ErrCircuitOpen
+	ErrBodyTooLarge      = gohttp.ErrBodyTooLarge
 	ErrTimeout           = errors.New("request timeout")
 	ErrContextCanceled   = errors.New("context canceled")
 	ErrMiddleware        = errors.New("middleware rejected request")

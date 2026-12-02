@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	gohttp "github.com/bizshuk/gosdk/v2/http"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -281,7 +282,7 @@ func TestClientCircuitBreaker(t *testing.T) {
 	}
 
 	// Check circuit is still closed (1 failure, threshold is 2)
-	if breaker.State() != StateClosed {
+	if breaker.State() != gohttp.StateClosed {
 		t.Errorf("Expected circuit to be closed after 1 failure, got state %v", breaker.State())
 	}
 
@@ -292,7 +293,7 @@ func TestClientCircuitBreaker(t *testing.T) {
 	}
 
 	// Check circuit is now open (2 failures, threshold is 2)
-	if breaker.State() != StateOpen {
+	if breaker.State() != gohttp.StateOpen {
 		t.Errorf("Expected circuit to be open after 2 failures, got state %v", breaker.State())
 	}
 
@@ -315,7 +316,7 @@ func TestClientCircuitBreaker(t *testing.T) {
 	}
 
 	// After failure in half-open state, circuit should be open again
-	if breaker.State() != StateOpen {
+	if breaker.State() != gohttp.StateOpen {
 		t.Errorf("Expected circuit to be open again after failure in half-open state, got state %v", breaker.State())
 	}
 }
@@ -340,7 +341,7 @@ func TestClientRetryFailureRecordsOneBreakerOutcome(t *testing.T) {
 	require.Error(t, err)
 	breaker := client.circuitBreakers.forHost(req.URL.Host)
 	assert.Equal(t, 1, breaker.Failures())
-	assert.Equal(t, StateClosed, breaker.State())
+	assert.Equal(t, gohttp.StateClosed, breaker.State())
 }
 
 func TestClientCircuitBreakerIsScopedByHost(t *testing.T) {
@@ -392,7 +393,7 @@ func TestClientCircuitBreakerIsScopedByRequestGroup(t *testing.T) {
 	config.Burst = 10
 	client := NewClient(config)
 
-	authCtx := WithCircuitGroup(context.Background(), "yahoo-auth")
+	authCtx := gohttp.WithCircuitGroup(context.Background(), "yahoo-auth")
 	authReq, err := http.NewRequestWithContext(authCtx, http.MethodGet, server.URL+"/auth", nil)
 	require.NoError(t, err)
 	_, err = client.Do(context.Background(), authReq)
@@ -403,7 +404,7 @@ func TestClientCircuitBreakerIsScopedByRequestGroup(t *testing.T) {
 	_, err = client.Do(context.Background(), secondAuthReq)
 	require.ErrorIs(t, err, ErrCircuitOpen)
 
-	chartCtx := WithCircuitGroup(context.Background(), "yahoo-chart")
+	chartCtx := gohttp.WithCircuitGroup(context.Background(), "yahoo-chart")
 	chartReq, err := http.NewRequestWithContext(chartCtx, http.MethodGet, server.URL+"/chart", nil)
 	require.NoError(t, err)
 	resp, err := client.Do(context.Background(), chartReq)
@@ -436,7 +437,7 @@ func TestClientHTTP404IsBreakerSuccess(t *testing.T) {
 	breaker := client.circuitBreakers.forHost(req.URL.Host)
 	assert.Equal(t, 2, breaker.Samples())
 	assert.Equal(t, 1, breaker.Failures())
-	assert.Equal(t, StateClosed, breaker.State())
+	assert.Equal(t, gohttp.StateClosed, breaker.State())
 }
 
 func TestClientCancellationIsBreakerNeutral(t *testing.T) {
@@ -457,34 +458,6 @@ func TestClientCancellationIsBreakerNeutral(t *testing.T) {
 	require.Error(t, err)
 	assert.ErrorIs(t, err, context.DeadlineExceeded)
 	assert.Equal(t, 0, client.circuitBreakers.forHost(req.URL.Host).Samples())
-}
-
-func TestRateLimiter(t *testing.T) {
-	limiter := NewRateLimiter(2.0, 2) // 2 QPS, burst of 2
-
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-
-	start := time.Now()
-
-	// First two requests should be immediate (burst)
-	for i := 0; i < 2; i++ {
-		err := limiter.Wait(ctx)
-		if err != nil {
-			t.Errorf("Request %d failed: %v", i+1, err)
-		}
-	}
-
-	// Third request should be throttled
-	err := limiter.Wait(ctx)
-	if err != nil {
-		t.Errorf("Request 3 failed: %v", err)
-	}
-
-	elapsed := time.Since(start)
-	if elapsed < 500*time.Millisecond {
-		t.Errorf("Expected at least 500ms delay, got %v", elapsed)
-	}
 }
 
 func TestErrorTypes(t *testing.T) {

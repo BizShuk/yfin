@@ -1,7 +1,7 @@
 github.com/beorn7/perks v1.0.1 h1:VlbKKnNfV8bJzeqoa4cOKqO6bYr3WgKZxO8Z16+hsOM=
 github.com/beorn7/perks v1.0.1/go.mod h1:G2ZrVWU2WbWT9wwq4/hrbKbnv/1ERSJQ0ibhJ6rlkpw=
-github.com/bizshuk/gosdk v1.8.5 h1:fRp9MMTeTTK/G0p0L9hotIriUGYIPmLFeVuhfefwAhc=
-github.com/bizshuk/gosdk v1.8.5/go.mod h1:EqyGgu1mgQ2JGFglktrR+8oaDJZwAKz1ABk4mu4V2eM=
+github.com/bizshuk/gosdk/v2 v2.0.7 h1:RTKr3AlpsotYFC83DZN3NEl6XITo1kWRmxByt5E8KmA=
+github.com/bizshuk/gosdk/v2 v2.0.7/go.mod h1:T/yOsos95BI+VKhCfUCpHPheh2T39IThEy0F0Bkj46I=
 github.com/castai/promwrite v0.6.0 h1:QTalDPDAE07fjcPe6HpOU8oQIKI8lfBRibtNr7PpcrU=
 github.com/castai/promwrite v0.6.0/go.mod h1:33Jn4Bx9Q39/c6wKd3zxysxeDr7jcUDeOmlQSnYUohQ=
 github.com/cenkalti/backoff/v5 v5.0.3 h1:ZN+IMa753KfX5hd8vVaMixjnqRZ3y8CuJKRKj1xcsSM=

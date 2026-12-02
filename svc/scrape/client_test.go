@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	gohttp "github.com/bizshuk/gosdk/v2/http"
 	"github.com/bizshuk/yfin/utils/httpx"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -153,7 +154,7 @@ func TestFetchUsesYahooWebCircuitGroup(t *testing.T) {
 
 	_, _, err = client.Fetch(context.Background(), server.URL+"/quote/AAPL/analysis")
 	require.Error(t, err)
-	grouped := httpx.WithCircuitGroup(context.Background(), "yahoo-web")
+	grouped := gohttp.WithCircuitGroup(context.Background(), "yahoo-web")
 	req, err := http.NewRequestWithContext(grouped, http.MethodGet,
 		server.URL+"/quote/AAPL/financials", nil)
 	require.NoError(t, err)
