@@ -58,7 +58,7 @@ Transport facts：
 - Retry、backoff、circuit breaker 與 request metrics 由 `utils/httpx` 統一處理。
 - Scrape HTTP defaults 由 `utils/httpx.DefaultScrapeConfig()` 單一擁有。
 
-完整 dependency graph 由 [CLAUDE.md](../../CLAUDE.md) 擁有。
+完整 dependency graph 由 [AGENTS.md](../../AGENTS.md) 擁有。
 
 ## Robots Policy
 

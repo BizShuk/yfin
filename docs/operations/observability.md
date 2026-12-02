@@ -111,8 +111,8 @@ yfin --log-level debug scrape \
 先驗證 config：
 
 ```bash
-yfin config --print-effective |
-  rg 'observability\\.(logs|metrics|tracing)'
+yfin config |
+  rg 'observability\.(logs|metrics|tracing)'
 ```
 
 若 command 回報 metrics bind failure：

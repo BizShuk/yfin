@@ -1,11 +1,15 @@
 package unit
 
 import (
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -34,6 +38,9 @@ func TestCurrentDocsDoNotReferenceRemovedCLISurfaces(t *testing.T) {
 		"tests/integration/crosslang/python",
 		"tests/python",
 		"`mock` mode",
+		"--print-effective",
+		"config/effective.yaml",
+		"CLAUDE.md",
 	}
 
 	for _, path := range currentMarkdownFiles(t, root) {
@@ -120,6 +127,47 @@ func TestCurrentMonitoringDoesNotReferenceRemovedPublisherOrSessionSurfaces(t *t
 	require.NoError(t, err)
 }
 
+func TestObservabilityDoesNotDefineRemovedPublisherOrSessionTelemetry(t *testing.T) {
+	root := repositoryRoot(t)
+	obsvDir := filepath.Join(root, "utils", "obsv")
+	banned := []string{"publish", "session"}
+
+	entries, err := os.ReadDir(obsvDir)
+	require.NoError(t, err)
+
+	fset := token.NewFileSet()
+	for _, entry := range entries {
+		if entry.IsDir() || filepath.Ext(entry.Name()) != ".go" || strings.HasSuffix(entry.Name(), "_test.go") {
+			continue
+		}
+		path := filepath.Join(obsvDir, entry.Name())
+		file, parseErr := parser.ParseFile(fset, path, nil, 0)
+		require.NoError(t, parseErr)
+
+		ast.Inspect(file, func(n ast.Node) bool {
+			switch node := n.(type) {
+			case *ast.Ident:
+				lower := strings.ToLower(node.Name)
+				for _, token := range banned {
+					require.NotContainsf(t, lower, token, "%s defines identifier %q referencing removed %s telemetry", path, node.Name, token)
+				}
+			case *ast.BasicLit:
+				if node.Kind == token.STRING {
+					val, unquoteErr := strconv.Unquote(node.Value)
+					if unquoteErr != nil {
+						val = node.Value
+					}
+					lower := strings.ToLower(val)
+					for _, token := range banned {
+						require.NotContainsf(t, lower, token, "%s contains string literal %q referencing removed %s telemetry", path, val, token)
+					}
+				}
+			}
+			return true
+		})
+	}
+}
+
 func repositoryRoot(t *testing.T) string {
 	t.Helper()
 	_, filename, _, ok := runtime.Caller(0)
@@ -131,7 +179,8 @@ func currentMarkdownFiles(t *testing.T, root string) []string {
 	t.Helper()
 	paths := []string{
 		filepath.Join(root, "README.md"),
-		filepath.Join(root, "CLAUDE.md"),
+		filepath.Join(root, "README.business.md"),
+		filepath.Join(root, "AGENTS.md"),
 		filepath.Join(root, "SECURITY.md"),
 	}
 	for _, directory := range []string{"docs", "monitoring"} {

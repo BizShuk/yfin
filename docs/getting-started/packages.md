@@ -1,6 +1,6 @@
 # Package Navigation
 
-本頁是 code-reading guide，不重複維護 architecture tree。Canonical dependency graph、package ownership 與 hard decisions 請讀 [CLAUDE.md](../../CLAUDE.md)。
+本頁是 code-reading guide，不重複維護 architecture tree。Canonical dependency graph、package ownership 與 hard decisions 請讀 [AGENTS.md](../../AGENTS.md)。
 
 ## 從哪裡開始 (Where to Start)
 
@@ -48,7 +48,7 @@ TWSE 使用 facade-owned opaque `TwseClient`；consumer 不需命名 `svc/twse.C
 
 ### `svc/yahoo`
 
-負責 Yahoo JSON API / XHR：
+負責 Yahoo JSON / GraphQL API：
 
 - chart、quote、quoteSummary
 - annual fundamentals-timeseries

@@ -1,6 +1,6 @@
 # yfin Documentation Index
 
-Business definition / quick start 由 repository [README](../README.md) 擁有；architecture / ownership 由 [CLAUDE](../CLAUDE.md) 擁有；domain terms 由 [terminology.md](terminology.md) 擁有。
+Business definition / quick start 由 repository [README](../README.md) 擁有；architecture / ownership 由 [AGENTS.md](../AGENTS.md) 擁有；domain terms 由 [terminology.md](terminology.md) 擁有。
 
 ## Getting Started
 

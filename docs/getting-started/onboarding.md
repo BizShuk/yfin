@@ -1,6 +1,6 @@
 # yfin 入門指南 (Onboarding Guide)
 
-本指南提供從 clone 到第一個 verified change 的最短路徑。Business scope 與 quick start 由 [README](../../README.md) 擁有；architecture、directory ownership 與 dependency direction 由 [CLAUDE](../../CLAUDE.md) 擁有。
+本指南提供從 clone 到第一個 verified change 的最短路徑。Business scope 與 quick start 由 [README](../../README.md) 擁有；architecture、directory ownership 與 dependency direction 由 [AGENTS.md](../../AGENTS.md) 擁有。
 
 ## 1. 準備環境 (Prepare the Environment)
 
@@ -17,7 +17,7 @@ go mod download
 ./run.sh
 ```
 
-這個 script 只建立 `${XDG_CONFIG_HOME:-$HOME/.config}/yfin/data` 與 `logs`，不會啟動 CLI 或 background process。Runtime YAML 預設讀取 `config/effective.yaml`；也可用 global `--config` 指定其他檔案。
+這個 script 只建立 `${XDG_CONFIG_HOME:-$HOME/.config}/yfin/data` 與 `logs`，不會啟動 CLI 或 background process。預設組態內建於 binary（`config/example/settings.example.json`）並由 `gosdk` 合併搜尋路徑（可執行 `./yfin config default` 寫出）；也可用 global `--config` 指定設定檔或目錄。
 
 ## 2. 建置與 Deterministic Verification
 
@@ -100,7 +100,7 @@ CLI 採 flat command tree；目前 command 與 flag 以 `--help` 為 runtime sou
 
 ```bash
 ./yfin version
-./yfin config --print-effective
+./yfin config
 ./yfin pull --help
 ./yfin quote --help
 ./yfin scrape --help
@@ -140,7 +140,7 @@ Scrape 是 explicit surface，不是 API command 的 general fallback：
 
 ## 5. 進行 Code Change
 
-先在 [CLAUDE](../../CLAUDE.md) 找到 target package 的 owner 與 allowed imports。共同規則：
+先在 [AGENTS.md](../../AGENTS.md) 找到 target package 的 owner 與 allowed imports。共同規則：
 
 - `cmd/*` 的 runtime fetch 只走 `facade`，不得直接 import `svc/*`。
 - `model/` 是 lowest layer，不 import 其他 internal packages。
@@ -178,7 +178,7 @@ go test ./tests/unit -run TestInternalPackagesFollowDependencyContract
 ## 7. Canonical References
 
 - [README](../../README.md)：business definition 與 quick start
-- [CLAUDE](../../CLAUDE.md)：architecture、ownership 與 hard decisions
+- [AGENTS.md](../../AGENTS.md)：architecture、ownership 與 hard decisions
 - [Terminology](../terminology.md)：domain 名詞的 single source of truth
 - [CLI Commands](../cli/commands.md)：command / flag reference
 - [Configuration](../operations/configuration.md)：YAML 與 runtime settings

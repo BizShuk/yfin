@@ -11,6 +11,7 @@ import (
 	"github.com/bizshuk/yfin/cmd/dispatch"
 	"github.com/bizshuk/yfin/cmd/fundamentals"
 	"github.com/bizshuk/yfin/cmd/market"
+	"github.com/bizshuk/yfin/cmd/mops"
 	"github.com/bizshuk/yfin/cmd/scrape"
 	"github.com/bizshuk/yfin/cmd/twse"
 )
@@ -23,6 +24,7 @@ func main() {
 	dispatch.Register(cmd.RootCmd)
 	fundamentals.Register(cmd.RootCmd)
 	market.Register(cmd.RootCmd)
+	mops.Register(cmd.RootCmd)
 	scrape.Register(cmd.RootCmd)
 	twse.Register(cmd.RootCmd)
 

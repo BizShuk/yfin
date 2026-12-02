@@ -8,7 +8,6 @@ Soak 會連線外部 providers；deterministic `go test ./...` 不會自動執�
 
 ```bash
 go run ./cmd/soak \
-  --config config/effective.yaml \
   --universe-file tests/testdata/universe/soak.txt \
   --endpoints key-statistics,financials,analysis,profile,news \
   --fallback auto \
@@ -24,7 +23,7 @@ go run ./cmd/soak \
 
 | Flag | Default | Contract |
 | --- | --- | --- |
-| `--config` | `""` | 空白時載入 `config/effective.yaml` |
+| `--config` | `""` | 空白時依 `gosdk` 搜尋路徑與內建預設值載入 |
 | `--log-level` | `info` | `debug` / `info` / `warn` / `error` |
 | `--run-id` | generated | 整個 run 共用同一 ID |
 | `--universe-file` | required | newline-delimited ticker list |
@@ -142,4 +141,4 @@ Soak result 會受 Yahoo/TWSE availability、network、robots policy 與 ticker 
 - probe mismatch：先確認兩個 source 的 reporting date 與缺值，不要加入 fallback constants。
 - memory growth：延長 observation window，區分 warmup、GC cycle 與持續 growth。
 
-Package ownership 與 standalone binary placement 由 [CLAUDE.md](../../CLAUDE.md) 單一擁有。
+Package ownership 與 standalone binary placement 由 [AGENTS.md](../../AGENTS.md) 單一擁有。

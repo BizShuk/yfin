@@ -20,7 +20,7 @@ yfin config --help
 
 ```bash
 yfin \
-  --config ./config/effective.yaml \
+  --config ./config/example/settings.example.json \
   --log-level debug \
   --run-id manual-check \
   quote \
@@ -184,12 +184,13 @@ Live semantic parity gate：
 ## Configuration
 
 ```bash
-yfin config --print-effective
-yfin config --print-effective --json
-yfin --config ./config/effective.yaml config --print-effective
+yfin config
+yfin config --source
+yfin config --files
+yfin config default
 ```
 
-Output 會 redact secret references。Runtime directories 可先建立：
+Runtime directories 可先建立：
 
 ```bash
 ./run.sh

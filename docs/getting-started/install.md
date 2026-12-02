@@ -83,13 +83,11 @@ Script 不會啟動 CLI、PM2 或 background service。yfin logs 寫到 stderr�
 
 ## Configuration
 
-CLI 預設讀取 current working directory 下的 `config/effective.yaml`。Installed binary 應明確指定 deployment config：
+預設組態內建於 binary（`config/example/settings.example.json`），`gosdk` 會依序搜尋工作目錄、`./conf` 與 `~/.config/yfin/` 並合併環境變數。可用 `yfin config default` 寫出預設範本，或以 `--config` 指定設定檔或目錄：
 
 ```bash
-yfin \
-  --config /absolute/path/to/effective.yaml \
-  config \
-  --print-effective
+yfin config
+yfin --config /absolute/path/to/settings.json config
 ```
 
 範例統一把 global flags 放在 subcommand 前；Cobra parser 也接受放在 subcommand 後。YAML schema 與 precedence 見 [Configuration](../operations/configuration.md)。
@@ -122,7 +120,7 @@ Live smoke（需要 provider network）：
 
 ```bash
 ./yfin \
-  --config ./config/effective.yaml \
+  --config ./config/example/settings.example.json \
   pull \
   --ticker AAPL \
   --start 2026-01-01 \

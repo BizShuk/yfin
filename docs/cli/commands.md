@@ -28,7 +28,7 @@ yfin
 
 | 旗標 | 型別 | 預設值 | 用途 |
 | --- | --- | --- | --- |
-| `--config` | string | `""` | YAML 設定檔路徑；空白時載入 `config/effective.yaml` |
+| `--config` | string | `""` | 設定檔或目錄路徑；空白時依 `gosdk` 搜尋路徑與內建預設值載入 |
 | `--log-level` | string | `"info"` | `slog` / observability 最低 level；明確傳入時覆寫 env / YAML |
 | `--run-id` | string | `""` | Run ID（空白則自動產生） |
 | `--concurrency` | int | `0` | `pull` universe / multi-ticker `quote` worker limit；`0` 採用 YAML，仍受 per-host limit |
@@ -43,17 +43,22 @@ yfin
 
 ### `config`
 
-列印 CLI 解析後的 effective configuration（扁平 `key=value` 或 JSON）。
+由 `gosdk/cmd.ConfigCmd` 提供，顯示或修改分層合併後的組態（支援 `config default` 寫出預設 `settings.json` 與 `.env`）。
 
-| 旗標 | 型別 | 說明 |
+| 旗標 / 子命令 | 型別 | 說明 |
 | --- | --- | --- |
-| `--print-effective` | bool | 印出 effective config（必填） |
-| `--json` | bool | 以 JSON 格式輸出（預設為 `key=value`） |
+| `--source` | bool | 同時列出被覆寫的來源層 |
+| `--files` | bool | 列出實際搜尋與解析到的設定檔路徑 |
+| `--update` / `--add` | stringArray | 設定欄位（`a.b.c=value`） |
+| `--delete` | stringArray | 移除欄位（`a.b.c`） |
+| `--file` / `--local` | string / bool | 指定目標設定檔或寫入工作目錄 |
+| `default` | subcommand | 寫出內建預設設定檔 |
 
 ```bash
-yfin config --print-effective
-yfin config --print-effective --json
-yfin --config ./config/effective.yaml config --print-effective
+yfin config
+yfin config --source
+yfin config --files
+yfin config default
 ```
 
 ### `version`

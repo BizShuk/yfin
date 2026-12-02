@@ -36,7 +36,7 @@ yfin \
 
 ## YAML Ownership
 
-API workload 的設定位於 `config/effective.yaml`：
+API workload 的設定可透過 `gosdk` 分層設定檔或 `--config` 指定（預設值見 `config/example/settings.example.json`）：
 
 - `yahoo.*`：base URL、timeout、idle timeout、per-host connection cap、user agent。
 - `concurrency.*`：global / per-host worker limits。

@@ -28,7 +28,7 @@ run() {
 }
 
 run "Effective config" \
-    "$yfin_cmd" "${config_args[@]}" config --print-effective
+    "$yfin_cmd" "${config_args[@]}" config
 
 run "Connectivity check with response preview" \
     "$yfin_cmd" "${config_args[@]}" scrape \

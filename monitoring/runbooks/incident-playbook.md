@@ -27,7 +27,7 @@
 
 ```bash
 yfin version
-yfin config --print-effective
+yfin config
 yfin --help
 yfin scrape --help
 ```
@@ -35,7 +35,7 @@ yfin scrape --help
 若使用自訂 config：
 
 ```bash
-yfin --config ./config/production.yaml config --print-effective
+yfin --config ./config/example/settings.example.json config
 ```
 
 ## Incident 1: Rate-Limit Spike
@@ -158,13 +158,13 @@ yfin --timeout 10s scrape \
 ### Triage
 
 ```bash
-yfin config --print-effective
-yfin --config ./config/production.yaml config --print-effective
+yfin config
+yfin --config ./config/example/settings.example.json config
 ```
 
 檢查：
 
-- command 是否從可解析 `config/effective.yaml` 的 working directory 執行
+- command 是否能解析目標設定檔或預設 `gosdk` 搜尋路徑
 - custom path 是否放在 Global Flag `--config`
 - `markets.allowed_intervals` 是否只有 `1d`
 - retry / circuit-breaker / observability required fields 是否有效
@@ -188,7 +188,7 @@ incident_dir="./tmp/incident-$(date -u +%Y%m%dT%H%M%SZ)"
 mkdir -p "$incident_dir"
 
 yfin version > "$incident_dir/version.txt"
-yfin config --print-effective > "$incident_dir/effective-config.txt"
+yfin config > "$incident_dir/effective-config.txt"
 yfin --log-level debug scrape \
   --preview-json \
   --ticker AAPL \
@@ -227,7 +227,7 @@ Owner:
 
 ## Post-Incident
 
-在 `docs/memory/YYYY-MM-DD-<topic>.md` 記錄需要長期遵守的 hard decision；已發生的 release event 寫入 `docs/CHANGELOG.md`。暫時措施與未完成事項不要寫入 `CLAUDE.md`。
+在 `docs/memory/YYYY-MM-DD-<topic>.md` 記錄需要長期遵守的 hard decision；已發生的 release event 寫入 `docs/CHANGELOG.md`。暫時措施與未完成事項不要寫入 `AGENTS.md`。
 
 ## See Also
 

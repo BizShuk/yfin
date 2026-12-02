@@ -122,7 +122,7 @@ Quarterly fundamentals may return a paid-subscription error. Scrape methods can 
 `httpx.Config` owns shared transport policy. `config.Loader` maps YAML into this type and into scrape policy:
 
 ```go
-loaded, err := config.NewLoader("config/effective.yaml").Load()
+loaded, err := config.NewLoader("config/example/settings.example.json").Load()
 if err != nil {
 	return err
 }

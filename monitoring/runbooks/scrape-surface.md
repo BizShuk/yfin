@@ -8,8 +8,8 @@ Standalone `cmd/soak` 另有 `--fallback auto|api-only|scrape-only`，只用於 
 
 ## Preconditions
 
-- 從 repository root 執行，或以 `--config <path>` 指定可讀的 YAML。
-- 未指定 `--config` 時，loader 使用 `config/effective.yaml`。
+- 從 repository root 執行，或以 `--config <path>` 指定可讀的 YAML/JSON 設定檔或目錄。
+- 未指定 `--config` 時，依 `gosdk` 搜尋路徑合併並退回內建預設值（`config/example/settings.example.json`）。
 - Live provider checks 會對 Yahoo 發出 request；先確認執行環境與 rate-limit policy。
 
 ## Quick Triage
@@ -19,8 +19,8 @@ Standalone `cmd/soak` 另有 `--fallback auto|api-only|scrape-only`，只用於 
 yfin version
 yfin scrape --help
 
-# 2. 驗證 effective config
-yfin config --print-effective
+# 2. 驗證合併後設定
+yfin config --source
 
 # 3. 檢查單一頁面 connectivity
 yfin scrape --check --ticker AAPL --endpoint key-statistics
@@ -148,7 +148,7 @@ Metric presence 只證明 collector / endpoint 有輸出；仍需以實際 comma
 
 Incident 可結束前需確認：
 
-1. `yfin config --print-effective` 成功，且敏感值已 redacted。
+1. `yfin config` 成功輸出合併後組態。
 2. 單一 connectivity check 成功。
 3. 至少三個代表性 tickers 的相關 parser mode 成功。
 4. 降速後沒有持續的 429 / circuit-open pattern。

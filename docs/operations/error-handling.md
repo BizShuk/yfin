@@ -17,21 +17,21 @@
 
 ## 第一層診斷 (First Response)
 
-先確認 binary、effective config 與目標 command contract：
+先確認 binary、merged config 與目標 command contract：
 
 ```bash
 yfin version
-yfin config --print-effective
+yfin config
 yfin scrape --help
 ```
 
 使用自訂設定檔時，`--config` 是 Global Flag：
 
 ```bash
-yfin --config ./config/production.yaml config --print-effective
+yfin --config ./config/example/settings.example.json config
 ```
 
-未指定 `--config` 時會載入 `config/effective.yaml`。Effective config output 會 redact secret references；一般欄位如 `scrape.endpoints.key_statistics` 必須保留原值。
+未指定 `--config` 時會依 `gosdk` 搜尋路徑合併並退回內建預設值（`config/example/settings.example.json`）。
 
 ## 常見 CLI Validation Errors
 
@@ -176,7 +176,7 @@ if quote.RegularMarketPrice != nil {
 ## Operator Checklist
 
 1. 記錄 command、exit code、UTC timestamp 與 `--run-id`。
-2. 執行 `yfin config --print-effective`，確認 config path 與 redaction。
+2. 執行 `yfin config --source`，確認 config path 與來源覆寫。
 3. 以單一 ticker / endpoint 重現。
 4. 降低 `--qps` 排除 throttling；若是 `pull` universe / multi-ticker `quote`，再降低 `--concurrency`。
 5. 對 parse failure 使用 `--preview-json` 或 `--preview-news`。

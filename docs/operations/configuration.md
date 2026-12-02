@@ -1,6 +1,6 @@
 # 組態參考 (Configuration Reference)
 
-`yfin` 以 typed YAML 管理 HTTP、rate limit、retry、circuit breaker、scrape policy、observability 與 secret references。CLI flags 只覆寫其明確擁有的 runtime knobs；process-local test hooks 不寫入 YAML。
+`yfin` 以 `gosdk` 分層設定（`settings.json` / `config.yaml` / `.env`）與內建 `config.Loader` 管理 HTTP、rate limit、retry、circuit breaker、scrape policy、observability 與 secret references。CLI flags 只覆寫其明確擁有的 runtime knobs；process-local test hooks 不寫入設定檔。
 
 ## 1. 總覽 (Overview)
 
@@ -14,19 +14,19 @@ CLI Flags > Environment Variables > Config File > Built-in Defaults
 
 - CLI flag：root 級 persistent flags，例如 `--log-level` / `--qps` / `--timeout` / `--concurrency` / `--retry-max`，在任何子命令之前解析；只有明確傳入的 flag 才覆寫下一層。
 - 環境變數 (Environment Variables)：僅供 log / observability 設定使用（走 `gosdk` 的 `APP_*` 慣例）；YAML 內 `${VAR}` / `${VAR:-default}` 插值則於 `Loader.Load()` 階段展開。
-- 設定檔 (Config File)：單一 YAML（`config/effective.yaml` 或 `--config` 指定路徑），由內建 loader 載入。
-- 預設值 (Defaults)：YAML defaults 見 `config/effective.yaml`；scrape HTTP policy 由 `utils/httpx.DefaultScrapeConfig()` 擁有；root type 定義於 `config/config.go`。
+- 設定檔 (Config File)：由 `gosdk` 依工作目錄、`./conf`、`~/.config/yfin/` 搜尋 `config.yaml` / `config.local.yaml` / `settings.json` / `settings.local.json` / `.env` 合併，或由 `--config` 指定明確 YAML/JSON 檔案路徑交由 `config.Loader` 載入。
+- 預設值 (Defaults)：embedded defaults 見 `config/example/settings.example.json`（由 `config/defaults.go` 同步維護）；scrape HTTP policy 由 `utils/httpx.DefaultScrapeConfig()` 擁有；root type 定義於 `config/config.go`。
 
 ### 設定檔位置 (File Locations)
 
 | 路徑 | 用途 |
 | --- | --- |
-| `config/effective.yaml` | 預設設定檔（相對於工作目錄） |
-| `--config <path>` | 自訂路徑（root flag） |
+| `config/example/settings.example.json` | 嵌入 binary 的預設設定範本（可用 `yfin config default` 寫出） |
+| `--config <path>` | 自訂 YAML/JSON 設定檔或設定目錄（root flag） |
 | `~/.config/yfin/data/` | raw cache 與 batch artifacts |
 | `~/.config/yfin/logs/` | PM2 / redirected logs 的預留目錄 |
 
-> 未指定 `--config` 時，所有 loader caller 都由 `config.NewLoader` 統一解析為 `config/effective.yaml`。
+> 未指定 `--config` 時，CLI 由 `gosdk/config` 合併搜尋路徑與 embedded defaults，再交給 `config.NewLoader("")` 從 `viper.AllSettings()` 驗證載入。
 > `./run.sh` 可重複建立兩個 runtime directories，不會啟動程式或覆寫 config。
 
 ## 2. CLI 旗標 (CLI Flags)
@@ -35,7 +35,7 @@ CLI Flags > Environment Variables > Config File > Built-in Defaults
 
 | 旗標 | 型別 | 預設 | 用途 |
 | --- | --- | --- | --- |
-| `--config` | string | `""` | YAML 設定檔路徑；空白時載入 `config/effective.yaml` |
+| `--config` | string | `""` | 設定檔或目錄路徑；空白時依 `gosdk` 搜尋路徑與內建預設值載入 |
 | `--log-level` | string | `"info"` | Default `slog` 與 command observability 的最低 level；明確傳入時覆寫 `APP_LOG_LEVEL` / YAML |
 | `--run-id` | string | `""` | Run ID（追蹤用；空白則自動產生） |
 | `--concurrency` | int | `0` | `pull` universe / multi-ticker `quote` global worker limit；`0` 沿用 YAML，實際值仍受 per-host limit 限制 |
@@ -48,7 +48,7 @@ CLI Flags > Environment Variables > Config File > Built-in Defaults
 
 ## 3. 設定檔結構 (Config File)
 
-`config/effective.yaml` 為樹狀 YAML；頂層直接對應 `Config` struct（`config/config.go`）：
+設定檔頂層結構直接對應 `Config` struct（`config/config.go`），支援 JSON 與 YAML：
 
 | Top-level Key | 職責 |
 | --- | --- |
@@ -78,35 +78,26 @@ yahoo:
   user_agent: "yfin/1.x"
 ```
 
-完整 default 值見 `config/effective.yaml`。不同環境（`dev` / `staging` / `prod`）以 `app.env` 區分。
+完整 default 值見 `config/example/settings.example.json`（或執行 `yfin config default`）。不同環境（`dev` / `staging` / `prod`）以 `app.env` 區分。
 
-## 4. Effective Config 檢視 (Effective Config Inspection)
+## 4. 組態檢視與修改 (Config Inspection and Management)
 
-`yfin config --print-effective` 透過 `config.Loader.GetEffectiveConfig()` 還原載入後、插值完成、敏感值 redact 後的最終設定。
+`yfin config` 由 `gosdk/cmd.ConfigCmd` 提供，可顯示合併後的設定來源、寫出預設檔案或更新本機設定；Go API 端 `config.Loader.GetEffectiveConfig()` 則提供插值與敏感值遮蔽後的 map：
 
 ```bash
-# dot-notation key=value（排序、redact secrets）
-yfin config --print-effective
+# 檢視合併後的組態與來源檔案
+yfin config
+yfin config --source
+yfin config --files
 
-# JSON 格式
-yfin config --print-effective --json
+# 寫出內建預設設定檔
+yfin config default
 
-# 載入自訂 YAML（驗證無誤即印出）
-yfin --config ./config/effective.yaml config --print-effective
+# 指定明確設定檔載入驗證
+yfin --config ./config/example/settings.example.json config
 ```
 
-範例輸出：
-
-```
-EFFECTIVE CONFIG (redacted)
-app.env=dev
-app.run_id=
-yahoo.base_url=https://query2.finance.yahoo.com
-...
-scrape.robots_policy=enforce
-```
-
-> Redact 規則：`secrets[].ref` 與完整 secret 欄位名稱或其 suffix（如 `password`、`api_token`、`client_secret`、`private_key`）會替換為 `[REDACTED]`。一般名稱如 `key_statistics` 不會被遮蔽。
+> Go API Redact 規則 (`Loader.GetEffectiveConfig`)：`secrets[].ref` 與完整 secret 欄位名稱或其 suffix（如 `password`、`api_token`、`client_secret`、`private_key`）會替換為 `[REDACTED]`。一般名稱如 `key_statistics` 不會被遮蔽。
 
 ## 5. Scrape 設定 (Scrape-Specific Config)
 
@@ -190,7 +181,7 @@ Executable validation 由 `config.Loader.Load()` 與 `config/*_test.go` 單一�
 
 ```bash
 go test ./config
-go run . --config config/effective.yaml config --print-effective
+go run . --config config/example/settings.example.json config
 ```
 
 Config violation 在 CLI composition 層對應 exit code `3`（`ExitConfigError`）。
