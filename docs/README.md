@@ -10,9 +10,7 @@ Business definition / quick start 由 repository [README](../README.md) 擁有�
 
 ## CLI
 
-- [Usage Workflows](cli/usage.md)
-- [Commands Reference](cli/commands.md)
-- [Standalone Soak](cli/soak-testing.md)
+- [CLI Guide & Reference](cli.md) (commands, workflows, scrape CLI, and standalone soak)
 
 Exact runtime flags 仍以 `yfin --help` / `<command> --help` 為準。
 
@@ -35,7 +33,7 @@ Exact exported declarations 以 `go doc ./facade` / `go doc ./model` 為準。
 ## Scrape
 
 - [Overview](scrape/overview.md)
-- [CLI Guide](scrape/cli.md)
+- [CLI Guide](cli.md#scrape)
 
 ## Integration and Selection
 

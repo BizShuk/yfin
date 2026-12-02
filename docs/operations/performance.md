@@ -101,7 +101,7 @@ CLI `batch` 使用 daily / weekly / monthly / quarterly / annual refresh tiers�
 2. 擴到小型 universe，先固定 QPS，再逐步增加 worker limit。
 3. 若 retries / backoff / circuit opens 上升，降低 request pressure。
 4. 若 in-flight 偏低且沒有 upstream errors，再提高 concurrency 或 QPS。
-5. 對 long-running workload 使用 standalone [Soak Testing](../cli/soak-testing.md)，並把 deterministic failure injection 與 live upstream result 分開記錄。
+5. 對 long-running workload 使用 standalone [Soak Testing](../cli.md#獨立壓測-standalone-soak)，並把 deterministic failure injection 與 live upstream result 分開記錄。
 
 ## Verification
 
@@ -120,4 +120,4 @@ go vet ./...
 - [Configuration](configuration.md)
 - [Observability](observability.md)
 - [Error Handling](error-handling.md)
-- [Soak Testing](../cli/soak-testing.md)
+- [Soak Testing](../cli.md#獨立壓測-standalone-soak)

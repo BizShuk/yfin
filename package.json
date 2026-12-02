@@ -5,10 +5,13 @@
   "description": "Yahoo Finance and TWSE market data Go SDK plus flat CLI",
   "scripts": {
     "dev": "go run .",
-    "test": "./run_tests.sh",
+    "start": "pnpm run build && ./bin/yfin",
+    "test": "./scripts/run_tests.sh",
     "build": "go build -o bin/yfin .",
+    "install": "go install .",
     "lint": "gofmt -l . && go vet ./...",
     "clean": "rm -rf bin",
+    "ci": "pnpm run lint && pnpm run test && pnpm run build",
     "run:setup": "./scripts/run.sh",
     "run:verify-yf-parity": "./scripts/verify-yf-parity.sh"
   }

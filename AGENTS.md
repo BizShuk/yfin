@@ -4,13 +4,14 @@
 
 ### Build & Run
 
-- **Build CLI**: `go build -o yfin .`
-- **Install CLI**: `go install .`
-- **Run CLI**: `./yfin --help` or `go run .`
+- **Task Runner**: `pnpm run run:setup` / `pnpm run start` / `pnpm run ci`（詳見 [package.json](package.json)）
+- **Build CLI**: `pnpm run build`（或 `go build -o yfin .`）
+- **Install CLI**: `pnpm run install`（`go install .`）
+- **Run CLI**: `./yfin --help` or `pnpm run dev`（`go run .`）
 
 ### Test & Lint
 
-- **Unit Tests**: `go test ./...`
+- **Unit Tests**: `pnpm test`（`./scripts/run_tests.sh`）或 `go test ./...`
 - **Integration Tests**: `go test -tags=integration ./...`
 - **Coverage**: `go test -coverprofile=coverage.out ./...`
 - **Lint**: `go vet ./...`（如已安裝亦可執行 `golangci-lint run`）
@@ -30,7 +31,7 @@ Module path: `github.com/bizshuk/yfin`.
 
 ```mermaid
 flowchart TD
-    M["main.go"] --> C["cmd + cmd/{admin,dispatch,fundamentals,market,scrape,twse}"]
+    M["main.go"] --> C["cmd + cmd/{admin,dispatch,fundamentals,market,mops,scrape,twse}"]
     SOAK["cmd/soak<br/>(standalone binary)"] --> F
     SOAK --> CFG
     SOAK --> CFGE["config/example<br/>(embedded defaults)"]
@@ -44,7 +45,7 @@ flowchart TD
     C --> HX
     C --> CACHE["utils/cache"]
     C --> OB["utils/obsv"]
-    F --> S["svc/{yahoo,scrape,twse}"]
+    F --> S["svc/{yahoo,scrape,twse,mops}"]
     F --> CFG
     F --> MD
     F --> HX
@@ -77,6 +78,7 @@ flowchart TD
 | Yahoo 行情與基本面擷取 (Yahoo Market & Fundamentals Data) | `cmd/market`, `cmd/fundamentals`, `facade`, `svc/yahoo`, `model` | `yfin pull`, `yfin quote`, `yfin fundamentals`, `(*facade.Client).Fetch*` |
 | Yahoo 網頁顯式爬蟲 (Yahoo Explicit Web Scraping) | `cmd/scrape`, `cmd/fundamentals`, `cmd/format`, `facade`, `svc/scrape` | `yfin scrape`, `yfin comprehensive-stats`, `yfin comprehensive-profile`, `(*facade.Client).Scrape*` |
 | TWSE 臺灣證券交易所資料 (TWSE Open Data) | `cmd/twse`, `facade`, `svc/twse`, `model` | `yfin twse`, `facade.NewTwseClient()`, `(*facade.TwseClient).Dispatch` |
+| MOPS 公開資訊觀測站財報彙總 (MOPS Financial Summaries) | `cmd/mops`, `facade`, `svc/mops`, `model` | `yfin mops`, `facade.NewMopsClient()`, `facade.NewCachedMopsClient()` |
 | Foundation 批次與持久化快取 (Foundation Batch & Read-Through Cache) | `cmd/dispatch`, `facade`, `utils/cache` | `yfin batch`, `(*facade.Client).FetchFoundation`, `facade.NewCached*Client`, `facade.NewRawCache` |
 | 彈性傳輸、組態與穩定性驗證 (Resilient Transport, Config & Soak Verification) | `config`, `config/example`, `cmd/admin`, `cmd/soak`, `utils/httpx`, `utils/obsv` | `cmd.Execute()`, `yfin config`, `yfin version`, `go run ./cmd/soak`, `config.NewLoader` |
 
@@ -93,11 +95,13 @@ flowchart TD
       `raw_cache.go`: downstream 傳入 raw root；yfin 擁有 read-through policy、
       request identity、atomic JSON persistence 與 legacy artifact reads。
     - `twse.go` / `twse_dispatch.go`: `TwseClient` 不透明 handle（含建構、`Dispatch`、no-data 判定）/ endpoint registry 與 fetcher map。
+    - `mops.go`: `MopsClient` 與 `CachedMopsClient`（含 0.5 QPS、300s timeout 與 gzip header 設定）、`ValidateMopsRequest`、`MopsCachePath` 與 `MopsSummary`/`MopsTable` alias；持久化至 `<rawRoot>/mops/<report>/<market>_<YYYY>Q<n>.json`。
 - `svc/`: SDK-first business services (HTTP fetch + decode + validation only):
     - `svc/yahoo/`: Yahoo Finance raw HTTP API client（Crumb auth、chart API、quoteSummary、annual fundamentals-timeseries、news GraphQL）。`timeseries.go` 將最新 annual point 映射為 `model.FundamentalsSnapshot`；`news.go` 將 GraphQL `FinanceTickerListNews` (`lightyearList`) 映射為 `[]model.NewsItem`。Endpoint envelope 留在 service 內，不穿越 facade boundary。
     - `svc/scrape/`: Web scraping engine (robots.txt compliant, fills API gaps). Owns HTTP/parse logic + scrape-config types (`Config`/`EndpointConfig`/`RobotsPolicy`/`RegexConfig`)；HTTP defaults 由 `utils/httpx.DefaultScrapeConfig()` 單一擁有。DTOs 以 `model.*` types 穿越 layer。News 抽取依職責拆為 orchestration、JSON strategy、normalization、regex config 與 metrics。
     - `svc/twse/`: Taiwan Stock Exchange open data client + parsers. Owns HTTP/fetch logic + `Registry`/`Dispatcher`/`Fetcher`/`Endpoint` meta; the endpoint `*Response` envelope structs and `*Row` typed rows are re-exported as `model.*` aliases for cross-layer reuse.
-- `model/`: Pure data types + normalization logic — the **lowest layer** of the dependency graph. Houses: facade-aligned SDK DTOs (`Bar`/`BarBatch`/`Quote`/`MarketData`/`CompanyInfo`/`FundamentalsSnapshot`/`FundamentalsLine`/`NewsItem`), `ScaledDecimal` precision type + helpers, `Security` + `InferMIC` + `CreateSecurity` + `ExchangeToMIC`, `Normalized*` / `Converted*` types + `ConvertTo` methods + `FXConverter`/`FXMeta`/`MockFXConverter`, raw Yahoo normalization functions (`NormalizeBars`/`Quote`/`Fundamentals`/`MarketData`/`CompanyInfo`), exchange-local `ToTradingDay` plus the deprecated UTC-only compatibility helper, scrape DTOs (`FetchMeta`/`ScrapeNewsItem`/`NewsStats`/value types/`Scaled` alias/`Currency` alias/`YahooNum`/`YahooInt`/`YahooString`/all comprehensive DTOs), TWSE `Response` envelope + endpoint `*Response` + `*Row` types, and `scrape_convert.go` (DTO→model direct converters: `ScrapeFinancialsToSnapshot`/`BalanceSheet`/`CashFlow`/`KeyStatistics`/`Analysis`/`AnalystInsights` + `ScrapeNewsToItems`).
+    - `svc/mops/`: MOPS 公開資訊觀測站 (`mopsov.twse.com.tw/mops/web/ajax_<report>`) summary fetch + HTML `hasBorder` table parser (`t163sb04`/`t163sb05`/`t163sb20` for `sii`/`otc`), converts Gregorian year to ROC year, returns `*model.MopsSummary` or `ErrNoData`/`ErrTruncated`.
+- `model/`: Pure data types + normalization logic — the **lowest layer** of the dependency graph. Houses: facade-aligned SDK DTOs (`Bar`/`BarBatch`/`Quote`/`MarketData`/`CompanyInfo`/`FundamentalsSnapshot`/`FundamentalsLine`/`NewsItem`), `ScaledDecimal` precision type + helpers, `Security` + `InferMIC` + `CreateSecurity` + `ExchangeToMIC`, `Normalized*` / `Converted*` types + `ConvertTo` methods + `FXConverter`/`FXMeta`/`MockFXConverter`, raw Yahoo normalization functions (`NormalizeBars`/`Quote`/`Fundamentals`/`MarketData`/`CompanyInfo`), exchange-local `ToTradingDay` plus the deprecated UTC-only compatibility helper, scrape DTOs (`FetchMeta`/`ScrapeNewsItem`/`NewsStats`/value types/`Scaled` alias/`Currency` alias/`YahooNum`/`YahooInt`/`YahooString`/all comprehensive DTOs), TWSE `Response` envelope + endpoint `*Response` + `*Row` types, MOPS `MopsSummary`/`MopsTable`, and `scrape_convert.go` (DTO→model direct converters: `ScrapeFinancialsToSnapshot`/`BalanceSheet`/`CashFlow`/`KeyStatistics`/`Analysis`/`AnalystInsights` + `ScrapeNewsToItems`).
 - `utils/`: Shared infrastructure (`utils/*` may NOT import `svc/*`):
     - `utils/httpx/`: Resilient HTTP client — 單一共享 `http.Client` 與 connection pool，依 hostname 選用 immutable `HostProfile` 的 limiter、response body cap、request defaults 與 endpoint tag；未註冊主機沿用 `Config`。Breakers 仍獨立依 authority 加 optional context-only logical group 分組，不與 profile identity 合併。每個含 retries 的 logical request 只記錄一次最終 outcome。
     - `utils/cache/`: Root-confined atomic JSON store 與 refresh-frequency cache
@@ -116,6 +120,7 @@ flowchart TD
     - `cmd/format/`: **共用** 的 comprehensive-\* DTO → stdout formatter（`ComprehensiveStatistics` / `ComprehensiveProfile` / `ComprehensiveFinancials`），一個 DTO 一個檔案。`cmd/fundamentals` 與 `cmd/scrape` 都由此取用；此套件只 import `model/`，是 leaf。
     - `cmd/fundamentals/`: `fundamentals`, `comprehensive-stats`, `comprehensive-profile`.
     - `cmd/market/`: `pull`, `quote`；多 symbol fetch 使用保留輸入順序的 bounded worker pool，worker 數為 CLI/YAML global limit、YAML per-host limit 與 item count 的最小值。
+    - `cmd/mops/`: `mops` (flags: `--report` / `--market` / `--from` / `--to` / `--raw-dir` / `--refresh` / `--timeout`). 只 import `facade` 與 `gosdk/config`，透過 `facade.NewCachedMopsClient` 下載並快取季度財報彙總。
     - `cmd/scrape/`: `scrape` (3 mutually-exclusive modes: `--check` / `--preview-json` / `--preview-news`；`--preview` 是 check output flag)。
     - `cmd/twse/`: `twse` (flags: `--endpoint` / `--date` / `--stock` / `--month`). 只 import `facade`；TWSE client 是 `*facade.TwseClient` 不透明 handle，dispatch 走 `client.Dispatch(ctx, endpoint, date, opts)`。
     - `cmd/soak/`: Standalone binary `soak` (invoked via `go run ./cmd/soak`, NOT `yfin soak`)；loaded config 與 CLI overrides 建立單一 facade client，failure injection 包在 shared HTTP transport，`auto` 只允許 `fundamentals → financials` fallback。
@@ -129,7 +134,7 @@ flowchart TD
 >
 > **Downstream cache ownership contract:** Stock 等 consumer 可提供自己的
 > app raw root，但不得自行實作 Yahoo/TWSE transport 或 raw persistence。
-> `NewCachedClient`、`NewCachedTwseClient`、`NewCachedFoundationClient` 與
+> `NewCachedClient`、`NewCachedTwseClient`、`NewCachedFoundationClient`、`NewCachedMopsClient` 與
 > `NewRawCache` 是唯一支援的 cache boundary。決策記錄見
 > [downstream cache ownership](docs/memory/2026-07-29-downstream-cache-ownership.md)。
 
@@ -155,7 +160,7 @@ flowchart TD
 
 ### CLI Reference & Exit Codes
 
-Persistent flags (`cmd/global.go`) 與 exit codes (`cmd/exitcodes.go`) 的完整列表見 [docs/cli/commands.md](docs/cli/commands.md) 與 [docs/operations/error-handling.md](docs/operations/error-handling.md)。
+Persistent flags (`cmd/global.go`) 與 exit codes (`cmd/exitcodes.go`) 的完整列表見 [docs/cli.md](docs/cli.md) 與 [docs/operations/error-handling.md](docs/operations/error-handling.md)。
 
 ### Dependencies
 

@@ -186,7 +186,7 @@ if quote.RegularMarketPrice != nil {
 
 - [Configuration Reference](configuration.md)
 - [Observability](observability.md)
-- [CLI Usage](../cli/usage.md)
-- [Scrape CLI](../scrape/cli.md)
+- [CLI Guide & Reference](../cli.md)
+- [Scrape CLI](../cli.md#scrape)
 - [Scrape Overview](../scrape/overview.md)
 - [Operator Runbooks](../../monitoring/runbooks/)

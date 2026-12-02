@@ -1,6 +1,6 @@
 # yfin — Yahoo Finance Client for Go
 
-`yfin` 是 Yahoo Finance 與 TWSE 市場資料的 Go SDK 與 flat CLI, 將上游 HTTP 傳輸, 解碼, 驗證, 正規化與可選的原始快取收斂在單一 `Facade` 邊界內, 讓下游應用不必各自維護傳輸或持久化機制.
+`yfin` 是 Yahoo Finance, TWSE 與 MOPS 市場資料的 Go SDK 與 flat CLI, 將上游 HTTP 傳輸, 解碼, 驗證, 正規化與可選的原始快取收斂在單一 `Facade` 邊界內. 它為下游量化研究, 投組監控與資料管線提供單一且穩定的美股 (Yahoo Finance) 與台股 (TWSE / MOPS) 市場資料入口, 消除下游各自維護認證, 限流, 斷路與外部格式變動的高昂成本.
 
 技術架構, 套件職責與依賴邊界由 [AGENTS.md](AGENTS.md) 單一擁有; 領域術語定義見 [術語表](docs/terminology.md).
 
@@ -48,6 +48,20 @@
 
 ---
 
+### MOPS 公開資訊觀測站財報彙總 (MOPS Financial Summaries)
+
+下載公開資訊觀測站 (MOPS) 上市 (`"sii"`) 與上櫃 (`"otc"`) 公司的季度財務報表彙總頁, 涵蓋綜合損益表 (`"t163sb04"`), 資產負債表 (`"t163sb05"`) 與現金流量表 (`"t163sb20"`), 並逐季持久化至原始快取目錄.
+
+`領域流程 (Domain Flow):`
+
+1. 呼叫端指定報表代碼, 市場別與西元季度區間 (`YYYYQn`), 經由 `CachedMopsClient` 檢查該季是否已存在快取檔案.
+2. 若未快取或指定 `--refresh`, 系統將西元年換算為民國年後以 gzip 請求 `MOPS` 彙總頁面並解析所有產業表格.
+3. 解析結果寫為單一原始 JSON (`MopsSummary`), 尚未公佈之季度則回報無資料且不建立快取檔.
+
+`核心實體 (Key Entities):` `MopsClient`, `CachedMopsClient`, `MopsSummary`, `"sii"`, `"otc"`, `"t163sb04"`, `"t163sb05"`, `"t163sb20"`
+
+---
+
 ### Foundation 批次與持久化快取 (Foundation Batch & Read-Through Cache)
 
 以固定順序的 30 個 `Foundation Command` 清單驅動多標的批次擷取, 並為下游 Go 應用提供具目錄隔離與新鮮度檢查的 `Read-Through Cache` 邊界, 確保所有持久化原始資料皆由 `yfin` 統一寫入與讀取.
@@ -78,29 +92,116 @@
 
 ## 領域關聯 (Domain Relationships)
 
-- `Yahoo 行情與基本面擷取`, `Yahoo 網頁顯式爬蟲` 與 `TWSE 臺灣證券交易所資料` 皆為對等的上游資料提供領域, 透過單一 `Facade` 邊界向下游暴露一致的模型資料型別, 彼此之間不自動代位備援 (僅獨立 `Soak Runner` 在顯式啟用 `auto` 策略時, 允許季報基本面退避至網頁財務摘要).
-- `Foundation 批次與持久化快取` 協調 `Yahoo 行情與基本面擷取` 與 `Yahoo 網頁顯式爬蟲` 產出統一的 30 項資產檔案與讀取快取, 並同時包裝 `TWSE 臺灣證券交易所資料` 的請求快取.
+- `Yahoo 行情與基本面擷取`, `Yahoo 網頁顯式爬蟲`, `TWSE 臺灣證券交易所資料` 與 `MOPS 公開資訊觀測站財報彙總` 皆為對等的上游資料提供領域, 透過單一 `Facade` 邊界向下游暴露一致的模型資料型別, 彼此之間不自動代位備援 (僅獨立 `Soak Runner` 在顯式啟用 `auto` 策略時, 允許季報基本面退避至網頁財務摘要).
+- `Foundation 批次與持久化快取` 協調 `Yahoo 行情與基本面擷取` 與 `Yahoo 網頁顯式爬蟲` 產出統一的 30 項資產檔案與讀取快取, 並同時包裝 `TWSE 臺灣證券交易所資料` 與 `MOPS 公開資訊觀測站財報彙總` 的讀穿快取寫入.
 - `彈性傳輸、組態與穩定性驗證` 橫切支撐上述四個領域的速率控制, 錯誤分類, 斷路隔離與組態檢驗.
 
-## 能力邊界 (Capability Boundaries)
+## 核心與非核心業務 (Core & Non-core Business)
 
-- `pull` 命令與預設組態只支援每日 (`"1d"`) 行情區間.
-- 主程式 CLI 不會在 API 命令失敗時隱式切換到網頁爬蟲; 爬蟲必須明確呼叫.
-- `--fx-target` 只驗證回傳幣別與目標幣別一致; 目前無匯率提供者, 不執行跨幣別換算.
-- 本地匯出目前僅支援 JSON 格式.
-- 標準 SDK 介面使用 `float64`; 若需保留 `ScaledDecimal` 精度, 需使用正規化查詢介面.
-- `--sessions` 與 `--observability-disable-tracing` 為保留向後相容之無作用旗標; 本系統不執行 session rotation, tracer 為 no-op.
-- `yfin` 不包含訊息匯流排 (message bus), 發佈器或 protobuf 輸出管線.
+`核心業務 (Core Business):`
+
+- Yahoo Finance 行情, 報價, 財報與新聞擷取及正規化: 提供下游金融應用最直接的市場價格與基本面事實來源.
+- TWSE 臺灣證券交易所開放資料擷取: 補齊台股在地市場盤後與法人籌碼資訊.
+- MOPS 公開資訊觀測站季度財報彙總下載: 提供上市櫃全市場季度損益, 資產負債與現金流量彙總原始表.
+- Foundation 批次同步與讀穿快取: 以低重複請求與一致的新鮮度策略穩定供給下游應用所需原始資料.
+
+`非核心業務 (Non-core Business):`
+
+- Yahoo 網頁顯式爬蟲: 作為補充核心 API 缺失指標與診斷頁面結構的輔助來源, 協助補全分析師預期與統計欄位.
+- 獨立 `Soak Runner` 長時間壓測: 以故障注入與正確性比對驗證核心傳輸與爬蟲解析的長期可靠性, 支撐核心業務上線前驗收.
+- 分層組態檢查與可觀測性指標輸出: 協助維運人員快速定位限流, 斷路與設定異常, 縮短核心資料管線中斷復原時間.
+
+## 上下游服務 (Upstream / Downstream)
+
+`上游 (Upstream):` Yahoo Finance JSON API 與 GraphQL 新聞端點, Yahoo Finance 網頁介面與 `robots.txt` 規則, 臺灣證券交易所開放資料端點, 公開資訊觀測站 (`MOPS`) 財報彙總端點, 以及外部呼叫端提供的 `Raw Root` 目錄與組態檔.
+`本體 (Core):` `yfin` 統一門面執行參數驗證, 限流與斷路保護, 交易所時區交易日推導, 精度保留正規化與無資料判定, 並統一管理讀穿快取寫入.
+`下游 (Downstream):` 整合 Go SDK 的應用程式 (`stock`, `data`), 本地 CLI 操作者與排程任務, 寫入 `~/.config/yfin/data/raw/` 或使用者指定目錄的 JSON 產物, 以及監控 Prometheus 指標與 stderr 日誌的維運系統.
+
+```mermaid
+flowchart LR
+    subgraph upstream [上游 Upstream]
+        YF_API["Yahoo JSON / GraphQL API"]
+        YF_WEB["Yahoo Web / robots.txt"]
+        TWSE_API["TWSE Open Data API"]
+        MOPS_WEB["MOPS 彙總報表端點"]
+    end
+    subgraph core [核心業務 Core]
+        FACADE["yfin 統一門面與傳輸保護"]
+        NORM["資料正規化與無資料語意"]
+        CACHE["Read-Through Cache 原子寫入"]
+        FACADE -->|"解碼與驗證"| NORM
+        NORM -->|"寫入快取"| CACHE
+    end
+    subgraph downstream [下游 Downstream]
+        SDK_APP["下游 Go 應用與 CLI"]
+        RAW_DIR["本地 JSON 與 Raw Root 產物"]
+        OBSV["Prometheus 指標與 stderr 日誌"]
+    end
+    YF_API -->|"行情/財報/新聞"| FACADE
+    YF_WEB -->|"顯式網頁擷取"| FACADE
+    TWSE_API -->|"台股端點"| FACADE
+    MOPS_WEB -->|"季度財報彙總"| FACADE
+    NORM -->|"DTO / 報表輸出"| SDK_APP
+    CACHE -->|"持久化 JSON"| RAW_DIR
+    FACADE -->|"請求結果與延遲"| OBSV
+```
+
+## 狀態與流程 (Status / Flow)
+
+批次資產更新與保護上游的斷路器皆具備明確的狀態生命週期:
+
+```mermaid
+stateDiagram-v2
+    [*] --> CacheCheck: 執行 Foundation Command
+    CacheCheck --> skipped: 命中新鮮 Refresh Tier
+    CacheCheck --> Fetching: 過期或 --force
+    Fetching --> success: 取得資料且原子寫入完成
+    Fetching --> not_found: 上游回傳 404 或 422
+    Fetching --> failed: 傳輸或寫入錯誤 (記錄 _failed/*.err)
+    skipped --> [*]
+    success --> [*]
+    not_found --> [*]
+    failed --> [*]
+```
+
+```mermaid
+stateDiagram-v2
+    [*] --> StateClosed
+    StateClosed --> StateOpen: 滾動視窗失敗率超過門檻
+    StateOpen --> StateHalfOpen: resetTimeout 期滿
+    StateHalfOpen --> StateClosed: 探測請求成功
+    StateHalfOpen --> StateOpen: 探測請求失敗
+```
+
+## 能力邊界與業務約束 (Capability Boundaries & Constraints)
+
+- 每日區間限制: `pull` 命令與預設組態只支援每日 (`"1d"`) 行情區間.
+- 顯式爬蟲邊界: 主程式 CLI 不在 API 失敗時隱式切換至網頁爬蟲; 僅獨立 `Soak Runner` 的 `"auto"` 策略允許 `fundamentals` 失敗時退避至 `financials` 爬蟲.
+- 禁止跨幣別轉換: 無實際匯率提供者, `--fx-target` 僅驗證回傳幣別與目標幣別一致, 跨幣別一律報錯.
+- 誠實缺值語意: 空行情序列不視為錯誤且保留標的中繼資料; 缺失幣別維持空字串, 嚴禁以 `"USD"` 或假數值填補.
+- 快取所有權隔離: 呼叫端僅能提供 `Raw Root` 路徑, 目錄隔離, 快取鍵計算與原子檔寫入全權由 `yfin` 管控 (見 [downstream cache ownership](docs/memory/2026-07-29-downstream-cache-ownership.md)).
+- 合規與授權區隔: 爬蟲預設套用 `"enforce"` 遵守 `robots.txt`; 付費季報未授權時固定以獨立結束碼 `2` 回報.
+- MOPS 彙總邊界: IFRS 彙總表自 `2013Q1` 起算, 單元格保留網站原始字串 (金額單位為仟元) 交由下游解析; 無資料季度不寫入快取, 且預設略過已快取季度 (`--refresh=false`).
+- 匯出與介面邊界: 本地匯出僅支援 JSON; 標準 SDK 使用 `float64`, 需 `ScaledDecimal` 精度時使用正規化介面; `--sessions` 與 `--observability-disable-tracing` 為無作用相容旗標, 不包含訊息匯流排或 protobuf 管線.
+
+## 風險偵測 (Risk Detection)
+
+| 風險類別 | 檢查重點 |
+| :--- | :--- |
+| 身分/合規 (KYC/AML) | 不適用. 本系統僅擷取公開與授權市場統計資料, 不處理使用者身分認證, 開戶或金流交易. |
+| 隱私 (Privacy) | 有 (低風險, 已控管). 組態可包含使用者自行填入的 `secrets`, 列印或收集除錯日誌前需依規範過濾與遮蔽, 系統本身不儲存個人資料. |
+| 資料完整性 | 有 (已控管). 透過 `ScaledDecimal` 避免金額浮點誤差, 以交易所時區計算交易日避免跨日錯置, 並以原子寫入防止中斷造成半毀 JSON 快取. |
+| 依賴風險 | 有 (中高風險). 高度依賴 Yahoo Finance, TWSE 與 MOPS 非保證公開介面, 存在限流 (`429`), 付費牆 (`401`) 與網頁結構變動風險; 已透過分群斷路器, 速率限制, 慢速串流逾時保護與顯式失敗紀錄降低連鎖停擺. |
 
 ## 使用方式 (Usage)
 
-首次建置與執行期目錄初始化 (Go 版本依 [go.mod](go.mod)):
+首次建置與執行期目錄初始化 (Go 版本依 [go.mod](go.mod), 任務定義見 [package.json](package.json)):
 
 ```bash
-./run.sh && go build -o yfin . && ./yfin config default
+pnpm run run:setup && pnpm run build && ./bin/yfin config default
 ```
 
-CLI 與 SDK 快速起手 (完整命令旗標, 爬蟲, TWSE, 批次與壓測見 [CLI 命令參考](docs/cli/commands.md), [CLI 使用指南](docs/cli/usage.md) 與 [API 參考](docs/api/reference.md)):
+CLI 與 SDK 快速起手 (完整命令旗標, 爬蟲, TWSE, MOPS, 批次與壓測見 [CLI 指南與命令參考](docs/cli.md) 與 [API 參考](docs/api/reference.md)):
 
 ```bash
 go run . quote --tickers AAPL,MSFT
@@ -114,23 +215,22 @@ quote, err := client.FetchQuote(ctx, "AAPL", "example-run")
 
 ## 驗證與執行期目錄 (Verification & Runtime Data)
 
-`./run.sh` 會冪等建立 `~/.config/yfin/data/` (原始快取與批次產物) 與 `~/.config/yfin/logs/` (供外部程序導向 stderr 日誌). 執行離線與線上驗證:
+`pnpm run run:setup` (`./scripts/run.sh`) 會冪等建立 `~/.config/yfin/data/` 與 `logs/`, 補齊預設設定檔並建立 `tmp/config` 連結. 執行離線與線上驗證:
 
 ```bash
-./run_tests.sh
-go vet ./...
-./run_tests.sh --live-integration
+pnpm test
+pnpm run lint
+./scripts/run_tests.sh --live-integration
 ```
 
 `go test ./...` 會同時檢查內部套件依賴邊界契約與文件一致性.
 
 ## 文件導覽 (Documentation)
 
-- [業務分析](README.business.md)
 - [技術脈絡](AGENTS.md)
 - [術語表](docs/terminology.md)
 - [入門指南](docs/getting-started/onboarding.md)
-- [CLI 命令參考](docs/cli/commands.md)
+- [CLI 指南與命令參考](docs/cli.md)
 - [API 參考](docs/api/reference.md)
 - [組態參考](docs/operations/configuration.md)
 - [可觀測性指南](docs/operations/observability.md)

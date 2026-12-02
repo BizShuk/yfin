@@ -214,6 +214,7 @@ hs_err_pid\*
 
 # ── F. Build / Dist / Packages ───────────────────────────────────────────────
 
+bin/
 _.vsix
 _.tgz
 _.tar.gz

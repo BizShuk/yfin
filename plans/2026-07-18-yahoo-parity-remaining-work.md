@@ -46,7 +46,7 @@
 - 建立 `svc/yahoo/earnings_calendar.go` 與測試：Visualization JSON Probe/Decoder，在驗證 Freshness 前與 Active HTML Path 保持分離。
 - 修改 `svc/yahoo/options.go` 與測試：若 Live Probe 證明有效，則更新 Authenticated Option-chain Request 契約。
 - 更新 `plans/2026-07-18-yahoo-parity-remaining-work.md`：在每次正式運行後附加確切的 Live Evidence。
-- 僅在行為變更後更新 `README.md`、`CLAUDE.md`、`docs/cli/commands.md` 及 `docs/operations/error-handling.md`。
+- 僅在行為變更後更新 `README.md`、`CLAUDE.md`、`docs/cli.md` 及 `docs/operations/error-handling.md`。
 
 ---
 
@@ -261,7 +261,7 @@ YFIN_LIVE_YAHOO=1 go test -tags=integration ./svc/yahoo -run TestLiveYahooAuthCa
 
 `Files:`
 
-- 修改 `README.md`、`CLAUDE.md`、`docs/cli/commands.md` 與 `docs/operations/error-handling.md`。
+- 修改 `README.md`、`CLAUDE.md`、`docs/cli.md` 與 `docs/operations/error-handling.md`。
 - 將確切結果附加至此計畫中。
 
 - [ ] `Step 1: 執行 Deterministic Gates`

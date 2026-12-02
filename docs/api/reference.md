@@ -73,6 +73,20 @@ facade.TwseIsNoData(...)
 
 `TwseClient` 是 facade-owned opaque handle。Caller 不應 import `svc/twse` 取得 concrete client。
 
+## MOPS Surface
+
+```text
+facade.NewMopsClient()
+(*facade.MopsClient).FetchSummary(...)
+facade.MopsReports
+facade.MopsMarkets
+facade.MopsErrNoData
+facade.ValidateMopsRequest(...)
+facade.MopsCachePath(...)
+```
+
+`MopsClient` 與 `CachedMopsClient` 下載並解析 MOPS 上市/上櫃季度財報彙總表，不暴露 `svc/mops`。
+
 ## Cache Surface
 
 | Constructor | Boundary |
@@ -80,6 +94,7 @@ facade.TwseIsNoData(...)
 | `NewCachedClient(rawRoot)` | Yahoo daily bars |
 | `NewCachedTwseClient(rawRoot)` | TWSE endpoint requests |
 | `NewCachedFoundationClient(rawRoot)` | Foundation commands |
+| `NewCachedMopsClient(rawRoot)` | MOPS quarterly summary reports |
 | `NewRawCache(rawRoot)` | Legacy JSON reads |
 
 Caller owns the selected raw root；yfin owns confinement、request identity、freshness 與 atomic persistence。

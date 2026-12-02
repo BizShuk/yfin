@@ -13,6 +13,7 @@
 | 修改 Yahoo API decode | `svc/yahoo` | Provider API HTTP / decode / validation |
 | 修改 HTML extractor | `svc/scrape` | Yahoo web parsing 與 robots policy |
 | 修改 TWSE endpoint | `svc/twse` | TWSE HTTP / typed parser |
+| 修改 MOPS 財報彙總 | `svc/mops` | MOPS HTML table parser 與請求驗證 |
 | 修改 shared transport | `utils/httpx` | Retry、rate limit、body cap、circuit breaker |
 | 修改 persistent cache | `utils/cache` + `facade/cached_*` | Storage mechanics + public cache policy |
 | 修改 CLI | `cmd/<domain>` | Cobra composition / output orchestration |
@@ -32,7 +33,7 @@ facade.NewClient()
 facade.NewClientWithConfig(*httpx.Config)
 ```
 
-TWSE 使用 facade-owned opaque `TwseClient`；consumer 不需命名 `svc/twse.Client`。Cache consumers 使用 `NewCachedClient`、`NewCachedTwseClient`、`NewCachedFoundationClient` 或 `NewRawCache`。
+TWSE 使用 facade-owned opaque `TwseClient`；consumer 不需命名 `svc/twse.Client`。MOPS 使用 `MopsClient` 與 `CachedMopsClient`。Cache consumers 使用 `NewCachedClient`、`NewCachedTwseClient`、`NewCachedFoundationClient`、`NewCachedMopsClient` 或 `NewRawCache`。
 
 ### `model`
 
@@ -71,6 +72,10 @@ Scrape 不是所有 API methods 的 automatic fallback。Caller 必須選擇 `Sc
 ### `svc/twse`
 
 負責 TWSE registry、dispatcher、fetchers 與 typed rows。CLI 只透過 `facade.TwseClient.Dispatch` 使用它。
+
+### `svc/mops`
+
+負責 MOPS 公開資訊觀測站 (`mopsov.twse.com.tw`) 季度財報彙總下載與 HTML table 解析（`t163sb04`、`t163sb05`、`t163sb20`）。CLI 與消費者只透過 `facade.MopsClient` / `facade.CachedMopsClient` 使用它。
 
 ## Infrastructure Packages
 

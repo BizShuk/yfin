@@ -27,7 +27,7 @@ CLI Flags > Environment Variables > Config File > Built-in Defaults
 | `~/.config/yfin/logs/` | PM2 / redirected logs 的預留目錄 |
 
 > 未指定 `--config` 時，CLI 由 `gosdk/config` 合併搜尋路徑與 embedded defaults，再交給 `config.NewLoader("")` 從 `viper.AllSettings()` 驗證載入。
-> `./run.sh` 可重複建立兩個 runtime directories，不會啟動程式或覆寫 config。
+> `pnpm run run:setup` (`./scripts/run.sh`) 可重複建立 runtime directories、補齊預設設定檔與 `tmp/config` 連結，不會啟動程式或覆寫既有設定。
 
 ## 2. CLI 旗標 (CLI Flags)
 
@@ -189,7 +189,7 @@ Config violation 在 CLI composition 層對應 exit code `3`（`ExitConfigError`
 ## 8. 延伸閱讀 (See Also)
 
 - [安裝與初次設定](../getting-started/install.md)
-- [各子命令 CLI 範例](../cli/usage.md)
-- [`yfin scrape` 三種 mode 與 endpoint 選擇](../scrape/cli.md)
+- [CLI 指南與命令參考](../cli.md)
+- [`yfin scrape` 三種 mode 與 endpoint 選擇](../cli.md#scrape)
 - [Scrape 引擎架構](../scrape/overview.md)
 - [Observability](observability.md)

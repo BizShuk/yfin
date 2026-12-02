@@ -179,7 +179,6 @@ func currentMarkdownFiles(t *testing.T, root string) []string {
 	t.Helper()
 	paths := []string{
 		filepath.Join(root, "README.md"),
-		filepath.Join(root, "README.business.md"),
 		filepath.Join(root, "AGENTS.md"),
 		filepath.Join(root, "SECURITY.md"),
 	}

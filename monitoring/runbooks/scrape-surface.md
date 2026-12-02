@@ -157,7 +157,7 @@ Incident 可結束前需確認：
 ## See Also
 
 - [Incident Response Playbook](incident-playbook.md)
-- [Scrape CLI](../../docs/scrape/cli.md)
+- [Scrape CLI](../../docs/cli.md#scrape)
 - [Error Handling](../../docs/operations/error-handling.md)
 - [Configuration](../../docs/operations/configuration.md)
-- [Soak Testing](../../docs/cli/soak-testing.md)
+- [Soak Testing](../../docs/cli.md#獨立壓測-standalone-soak)

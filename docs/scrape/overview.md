@@ -128,7 +128,7 @@ Live scrape acceptance 必須保留 exact ticker、endpoint、run ID、robots po
 
 延伸閱讀：
 
-- [Scrape CLI](cli.md)
+- [Scrape CLI](../cli.md#scrape)
 - [Configuration Reference](../operations/configuration.md)
 - [Error Handling](../operations/error-handling.md)
-- [Soak Testing](../cli/soak-testing.md)
+- [Soak Testing](../cli.md#獨立壓測-standalone-soak)

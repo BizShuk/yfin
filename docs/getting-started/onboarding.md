@@ -14,10 +14,10 @@ go mod download
 初始化 metadata directories：
 
 ```bash
-./run.sh
+pnpm run run:setup
 ```
 
-這個 script 只建立 `${XDG_CONFIG_HOME:-$HOME/.config}/yfin/data` 與 `logs`，不會啟動 CLI 或 background process。預設組態內建於 binary（`config/example/settings.example.json`）並由 `gosdk` 合併搜尋路徑（可執行 `./yfin config default` 寫出）；也可用 global `--config` 指定設定檔或目錄。
+這個 script (`scripts/run.sh`) 只建立 `${XDG_CONFIG_HOME:-$HOME/.config}/yfin/data` 與 `logs`、補齊缺少的 `settings.json` / `.env` 並建立 `tmp/config` 連結，不會啟動 CLI 或 background process。預設組態內建於 binary（`config/example/settings.example.json`）並由 `gosdk` 合併搜尋路徑（可執行 `./yfin config default` 寫出）；也可用 global `--config` 指定設定檔或目錄。
 
 ## 2. 建置與 Deterministic Verification
 
@@ -38,9 +38,9 @@ go test -tags=integration ./...
 也可使用統一 test runner：
 
 ```bash
-./run_tests.sh
-./run_tests.sh --race
-./run_tests.sh --live-integration
+./scripts/run_tests.sh
+./scripts/run_tests.sh --race
+./scripts/run_tests.sh --live-integration
 ```
 
 Live verification 依賴 Yahoo Finance / TWSE 的可達性與當下 upstream behavior，應與 deterministic result 分開記錄。
@@ -180,7 +180,7 @@ go test ./tests/unit -run TestInternalPackagesFollowDependencyContract
 - [README](../../README.md)：business definition 與 quick start
 - [AGENTS.md](../../AGENTS.md)：architecture、ownership 與 hard decisions
 - [Terminology](../terminology.md)：domain 名詞的 single source of truth
-- [CLI Commands](../cli/commands.md)：command / flag reference
+- [CLI Guide & Reference](../cli.md)：command / flag reference 與 workflows
 - [Configuration](../operations/configuration.md)：YAML 與 runtime settings
 - [Error Handling](../operations/error-handling.md)：exit codes 與 troubleshooting
 - [Observability](../operations/observability.md)：logs、metrics 與 tracing boundary

@@ -29,13 +29,21 @@
 | TWSE 不透明句柄 | TwseClient | `facade` 擁有的不透明 TWSE 操作 handle, 防止呼叫端依賴 `svc/twse` | `facade/twse.go` |
 | TWSE 端點註冊表 | TwseRegistry | 記錄 23 個 TWSE endpoint metadata 與參數需求的分派對照表 | `svc/twse/registry.go`, `facade/twse_dispatch.go` |
 
+## MOPS 公開資訊觀測站財報彙總 (MOPS Financial Summaries)
+
+| 術語 (Term) | 英文 (English) | 定義 (Definition) | 出處 (Source) |
+| ----------- | -------------- | ----------------- | ------------- |
+| MOPS 彙總報表 | MopsSummary | 單一市場單季的財報彙總表頁面結構, 含依產業分表的原始欄位與字串列 (單位為仟元) | `model/mops.go` |
+| MOPS 用戶端 | MopsClient | 透過 `facade` 抓取與解析 MOPS 彙總頁面的公開句柄 | `facade/mops.go` |
+| MOPS 讀穿快取 | CachedMopsClient | 依 `<rawRoot>/mops/<report>/<market>_<YYYY>Q<n>.json` 路徑原子持久化 MOPS 頁面的快取門面 | `facade/mops.go` (`MopsCachePath`) |
+
 ## Foundation 批次與持久化快取 (Foundation Batch & Read-Through Cache)
 
 | 術語 (Term) | 英文 (English) | 定義 (Definition) | 出處 (Source) |
 | ----------- | -------------- | ----------------- | ------------- |
 | Foundation 命令 | Foundation Command | `FoundationCommands` 與 `FetchFoundation` 支援的 30 個固定順序 Yahoo 資料表面 | `facade/foundation.go` |
 | 原始快取根目錄 | Raw Root | 呼叫端指定並交由 `yfin` 獨家管理持久化快取檔案的根目錄 | `utils/cache/json_store.go`, `facade/raw_cache.go` |
-| 讀穿快取 | Read-Through Cache | 命中新鮮快取時直接回傳, 否則呼叫上游並原子寫入的快取門面 | `facade/cached_client.go`, `facade/cached_twse.go`, `facade/cached_foundation.go` |
+| 讀穿快取 | Read-Through Cache | 命中新鮮快取時直接回傳, 否則呼叫上游並原子寫入的快取門面 | `facade/cached_client.go`, `facade/cached_twse.go`, `facade/cached_foundation.go`, `facade/mops.go` |
 | 刷新層級 | Refresh Tier | 指派給 foundation command 的新鮮度檢查週期 | `utils/cache/refresh.go` (`RefreshMap`) |
 | 請求識別 | Request Identity | 由所有可改變回應內容的輸入參數雜湊或組合而成的穩定快取鍵 | `facade/cached_client.go`, `facade/cached_twse.go` |
 
@@ -73,12 +81,19 @@
 | 每年刷新 | `"annually"` | 同年份內快取有效 | `utils/cache/refresh.go` |
 | TWSE 成功 | `"OK"` | TWSE JSON envelope 回應成功有資料 | `svc/twse/fetch.go` (`StatOK`) |
 | TWSE 無資料 | `"沒有符合條件的資料"` | TWSE 回應無該日/條件資料, 轉為 `ErrNoData` | `svc/twse/fetch.go` (`ErrNoData`) |
+| MOPS 無資料 | `"查詢無資料"` | MOPS 尚未公佈該季彙總資料, 轉為 `MopsErrNoData` (`ErrNoData`), 不寫入快取 | `svc/mops/summary.go`, `facade/mops.go` |
+| MOPS 上市市場 | `"sii"` | MOPS 市場別代碼 (`TYPEK`), 代表臺灣證券交易所上市公司 | `svc/mops/summary.go` (`Markets`) |
+| MOPS 上櫃市場 | `"otc"` | MOPS 市場別代碼 (`TYPEK`), 代表證券櫃檯買賣中心上櫃公司 | `svc/mops/summary.go` (`Markets`) |
+| MOPS 損益彙總表 | `"t163sb04"` | 綜合損益表彙總報表代碼 | `svc/mops/summary.go` (`Reports`) |
+| MOPS 資產負債彙總表 | `"t163sb05"` | 資產負債表彙總報表代碼 | `svc/mops/summary.go` (`Reports`) |
+| MOPS 現金流量彙總表 | `"t163sb20"` | 現金流量表彙總報表代碼 | `svc/mops/summary.go` (`Reports`) |
 
 ## 縮寫 (Abbreviations)
 
 | 縮寫 | 全稱 | 說明 |
 | ---- | ---- | ---- |
 | TWSE | Taiwan Stock Exchange | 臺灣證券交易所開放資料來源 (`svc/twse`) |
+| MOPS | Market Observation Post System | 臺灣公開資訊觀測站財報彙總來源 (`svc/mops`) |
 | MIC | Market Identifier Code | ISO 10383 交易所識別代碼 (`model.InferMIC`) |
 | OHLCV | Open, High, Low, Close, Volume | 每日行情柱狀資料欄位集合 (`model.Bar`) |
 | FX | Foreign Exchange | 幣別驗證介面, 目前 CLI 不執行跨幣別轉換 (`model.FXConverter`) |

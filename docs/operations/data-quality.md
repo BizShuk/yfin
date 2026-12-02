@@ -115,4 +115,4 @@ Live failure 需記錄 upstream status 與 timestamp，不能直接視為 code r
 - [Data Structures](../api/data-structures.md)
 - [Error Handling](error-handling.md)
 - [Observability](observability.md)
-- [Soak Testing](../cli/soak-testing.md)
+- [Soak Testing](../cli.md#獨立壓測-standalone-soak)

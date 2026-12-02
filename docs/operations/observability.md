@@ -82,7 +82,7 @@ News parsing lazily registers `yfin_scrape_news_total` 與 `yfin_scrape_news_par
 
 Log level 只控制已存在的 structured log emission，不會自行產生每個 HTTP request 的 debug event；request outcome、retry 與 backoff 的完整 machine-readable evidence 目前由 Prometheus metrics 擁有。
 
-`./run.sh` 會建立 `~/.config/yfin/logs/`，但 yfin logger 不會自行寫入該目錄。若由 PM2、container runtime 或 shell redirect 執行，請由 deployment owner 將 stderr 指向該目錄並設定 rotation。
+`./scripts/run.sh` 會建立 `~/.config/yfin/logs/`，但 yfin logger 不會自行寫入該目錄。若由 PM2、container runtime 或 shell redirect 執行，請由 deployment owner 將 stderr 指向該目錄並設定 rotation。
 
 Debug example：
 

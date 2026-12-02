@@ -69,10 +69,10 @@ import (
 Source checkout 提供 metadata-only setup：
 
 ```bash
-./run.sh
+pnpm run run:setup
 ```
 
-它建立：
+它會建立（並連結 `tmp/config`）：
 
 ```text
 ${XDG_CONFIG_HOME:-$HOME/.config}/yfin/data
@@ -139,6 +139,6 @@ Live fetch failure 不等於 installation failure；先確認 `version`、`--hel
 ## See Also
 
 - [Onboarding](onboarding.md)
-- [CLI Usage](../cli/usage.md)
+- [CLI Guide & Reference](../cli.md)
 - [Versioning](../integrations/versioning.md)
 - [Security Policy](../../SECURITY.md)
