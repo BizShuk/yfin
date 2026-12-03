@@ -57,15 +57,15 @@ flowchart TD
     HX --> OB["utils/obsv"]
 ```
 
-| 層 (Layer) | 套件 (Packages) | 可依賴 (May import) |
-| --- | --- | --- |
-| leaf | `model`, `config/example`, `utils/obsv`, `utils/cache` | 無 (nothing internal) |
-| infra | `utils/httpx` | `utils/obsv` |
-| config adapter | `config` | `utils/httpx` |
-| service | `svc/{yahoo,scrape,twse}` | `model`, `utils/httpx` |
-| facade | `facade` | `svc/*`, `model`, `config`, `utils/httpx`, `utils/cache` |
-| cmd | `cmd`, `cmd/*` | `facade`, `model`, `config`, `config/example`, `cmd/format`, `utils/{httpx,cache,obsv}` |
-| cmd formatter leaf | `cmd/format` | `model` only |
+| 層 (Layer)         | 套件 (Packages)                                        | 可依賴 (May import)                                                                     |
+| ------------------ | ------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| leaf               | `model`, `config/example`, `utils/obsv`, `utils/cache` | 無 (nothing internal)                                                                   |
+| infra              | `utils/httpx`                                          | `utils/obsv`                                                                            |
+| config adapter     | `config`                                               | `utils/httpx`                                                                           |
+| service            | `svc/{yahoo,scrape,twse}`                              | `model`, `utils/httpx`                                                                  |
+| facade             | `facade`                                               | `svc/*`, `model`, `config`, `utils/httpx`, `utils/cache`                                |
+| cmd                | `cmd`, `cmd/*`                                         | `facade`, `model`, `config`, `config/example`, `cmd/format`, `utils/{httpx,cache,obsv}` |
+| cmd formatter leaf | `cmd/format`                                           | `model` only                                                                            |
 
 > `cmd/*` 對 `svc/*` 的 import 邊數為 `0`；由 `TestInternalPackagesFollowDependencyContract` 驗證完整 internal import boundary。
 
@@ -73,14 +73,14 @@ flowchart TD
 
 將 [README.md](README.md) 的業務領域對應到套件與進入點：
 
-| 業務領域 (Domain) | 套件/模組 (Package/Module) | 進入點 (Entry Point) |
-| --- | --- | --- |
-| Yahoo 行情與基本面擷取 (Yahoo Market & Fundamentals Data) | `cmd/market`, `cmd/fundamentals`, `facade`, `svc/yahoo`, `model` | `yfin pull`, `yfin quote`, `yfin fundamentals`, `(*facade.Client).Fetch*` |
-| Yahoo 網頁顯式爬蟲 (Yahoo Explicit Web Scraping) | `cmd/scrape`, `cmd/fundamentals`, `cmd/format`, `facade`, `svc/scrape` | `yfin scrape`, `yfin comprehensive-stats`, `yfin comprehensive-profile`, `(*facade.Client).Scrape*` |
-| TWSE 臺灣證券交易所資料 (TWSE Open Data) | `cmd/twse`, `facade`, `svc/twse`, `model` | `yfin twse`, `facade.NewTwseClient()`, `(*facade.TwseClient).Dispatch` |
-| MOPS 公開資訊觀測站財報彙總 (MOPS Financial Summaries) | `cmd/mops`, `facade`, `svc/mops`, `model` | `yfin mops`, `facade.NewMopsClient()`, `facade.NewCachedMopsClient()` |
-| Foundation 批次與持久化快取 (Foundation Batch & Read-Through Cache) | `cmd/dispatch`, `facade`, `utils/cache` | `yfin batch`, `(*facade.Client).FetchFoundation`, `facade.NewCached*Client`, `facade.NewRawCache` |
-| 彈性傳輸、組態與穩定性驗證 (Resilient Transport, Config & Soak Verification) | `config`, `config/example`, `cmd/admin`, `cmd/soak`, `utils/httpx`, `utils/obsv` | `cmd.Execute()`, `yfin config`, `yfin version`, `go run ./cmd/soak`, `config.NewLoader` |
+| 業務領域 (Domain)                                                            | 套件/模組 (Package/Module)                                                       | 進入點 (Entry Point)                                                                                |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Yahoo 行情與基本面擷取 (Yahoo Market & Fundamentals Data)                    | `cmd/market`, `cmd/fundamentals`, `facade`, `svc/yahoo`, `model`                 | `yfin pull`, `yfin quote`, `yfin fundamentals`, `(*facade.Client).Fetch*`                           |
+| Yahoo 網頁顯式爬蟲 (Yahoo Explicit Web Scraping)                             | `cmd/scrape`, `cmd/fundamentals`, `cmd/format`, `facade`, `svc/scrape`           | `yfin scrape`, `yfin comprehensive-stats`, `yfin comprehensive-profile`, `(*facade.Client).Scrape*` |
+| TWSE 臺灣證券交易所資料 (TWSE Open Data)                                     | `cmd/twse`, `facade`, `svc/twse`, `model`                                        | `yfin twse`, `facade.NewTwseClient()`, `(*facade.TwseClient).Dispatch`                              |
+| MOPS 公開資訊觀測站財報彙總 (MOPS Financial Summaries)                       | `cmd/mops`, `facade`, `svc/mops`, `model`                                        | `yfin mops`, `facade.NewMopsClient()`, `facade.NewCachedMopsClient()`                               |
+| Foundation 批次與持久化快取 (Foundation Batch & Read-Through Cache)          | `cmd/dispatch`, `facade`, `utils/cache`                                          | `yfin batch`, `(*facade.Client).FetchFoundation`, `facade.NewCached*Client`, `facade.NewRawCache`   |
+| 彈性傳輸、組態與穩定性驗證 (Resilient Transport, Config & Soak Verification) | `config`, `config/example`, `cmd/admin`, `cmd/soak`, `utils/httpx`, `utils/obsv` | `cmd.Execute()`, `yfin config`, `yfin version`, `go run ./cmd/soak`, `config.NewLoader`             |
 
 ### 套件職責 (Package Responsibilities)
 
@@ -148,7 +148,7 @@ flowchart TD
 2. **Facade boundary (legacy)**: External projects (stock, data, ...) may import from `facade/` for the legacy back-compat surface OR from `model/` directly for raw types. The recommended path is `model/` since `facade/` types are now just aliases. **Avoid `ScaledDecimal` in external surfaces** — use float64 via `model.Bar`/`model.Quote`/etc.
 3. **Decimals**: Prices/amounts are internally stored as `ScaledDecimal` for precision in `model.Normalized*` types. External-facing `model.Bar`/`model.Quote`/etc. expose float64. Conversion between the two is `model.FromScaledDecimal(sd)`.
 4. **Timezones**: Store boundaries and event times in UTC, but derive a daily bar's calendar date from the Yahoo exchange timezone via `model.ToTradingDay()`. `model.ToUTCDayBoundaries()` remains only as a deprecated UTC compatibility helper.
-5. **`cmd → facade → svc → model` strict path**: The yfin CLI's runtime code (`cmd/**/*.go`) MUST NOT call any `svc/*` package directly. All data fetching goes through `cmd.CreateClient()` / `cmd.CreateClientFromConfig() → *facade.Client`; all dispatch (YahooDispatch / ScrapeFetch / `(*TwseClient).Dispatch` / Parse*) goes through `facade/`. `model/*` imports in cmd ARE allowed (DTOs as formatter parameters; scrape DTO→model conversion lives in `model/scrape_convert.go`). New code in `cmd/` that needs a `svc/*` capability should expose a facade wrapper first rather than importing `svc/*`. Internal dependency direction 由 `TestInternalPackagesFollowDependencyContract` 驗證。
+5. **`cmd → facade → svc → model` strict path**: The yfin CLI's runtime code (`cmd/**/*.go`) MUST NOT call any `svc/*` package directly. All data fetching goes through `cmd.CreateClient()` / `cmd.CreateClientFromConfig() → *facade.Client`; all dispatch (YahooDispatch / ScrapeFetch / `(*TwseClient).Dispatch` / Parse*) goes through `facade/`. `model/*`imports in cmd ARE allowed (DTOs as formatter parameters; scrape DTO→model conversion lives in`model/scrape*convert.go`). New code in `cmd/`that needs a`svc/*`capability should expose a facade wrapper first rather than importing`svc/\_`. Internal dependency direction 由 `TestInternalPackagesFollowDependencyContract` 驗證。
 6. **model/ lowest-layer rule**: `model/` does NOT import `svc/*`, `facade/`, or `cmd/`. All raw-shape structs consumed by `Normalize*` (ChartBar, RawQuote, ChartMeta, Fundamentals, IncomeStatement, etc.) live in `model/yahoo_raw.go`. svc/yahoo decoders return `*model.ChartResponse`/`*model.QuoteResponse`/`*model.FundamentalsResponse` directly, so the cycle is broken.
 7. **External SDK objects decode at upper layer**: When integrating a third-party SDK whose data shapes don't naturally fit `model/`, the decode/translate step happens in `facade/` (or a dedicated handler), NOT in `model/`. `model/` only owns shapes that result from such decode. The rationale: `model/` should stay import-cycle-free at the bottom of the stack; pushing decode upstream keeps the layer rule simple.
 8. **一檔一職責 (one file, one responsibility)**: 一個檔案只回答一個問題。判準不是行數，是「這檔在做幾件事」——純型別目錄（如 `model/twse.go`）合格；設定載入、觀測性接線、解析策略、值正規化屬於**不同**職責，不得混在同一檔。大型 `Client` 的方法依 surface 分檔（見 `facade/client_*.go`）。
