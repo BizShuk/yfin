@@ -28,7 +28,7 @@ func (s *stubPolicyRateFetcher) FetchPolicyRates(_ context.Context, countries []
 
 func testPolicyRateSnapshot() *model.PolicyRateSnapshot {
 	return &model.PolicyRateSnapshot{
-		Since: "2000-01-01",
+		Since: "2010-01-01",
 		Rates: []model.PolicyRate{
 			{Country: "JP", CentralBank: "BOJ", Rate: 1.25},
 			{Country: "US", CentralBank: "FED", Rate: 3.875},

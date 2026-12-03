@@ -69,7 +69,7 @@
 `領域流程 (Domain Flow):`
 
 1. 呼叫端以 `CachedCentralBankClient` 查詢 (可指定國家代碼, 歐元區為 `"XM"`), 同一天已有快照就直接讀取.
-2. 若無當日快照或指定 `--refresh`, 系統抓取 2000-01-01 起的完整序列, 推導目前利率, `as_of` 與每次變動 (`previous_rate`, `change_bp`).
+2. 若無當日快照或指定 `--refresh`, 系統抓取 2010-01-01 起的完整序列, 推導目前利率, `as_of` 與每次變動 (`previous_rate`, `change_bp`). 與上一個已採用利率相差不足 1bp 的觀測值視為資料雜訊, 不算變動. 起點選 2010 年, 是因為部分序列在 2008 年前是市場利率而非政策利率 (例如 Banxico 的 bank funding rate).
 3. 全部來源成功才寫入 `central-bank/policy-rates/<YYYY-MM-DD>.json`; 部分失敗時回傳已取得的央行並附錯誤, 不建立快取檔.
 
 `核心實體 (Key Entities):` `CachedCentralBankClient`, `PolicyRateSnapshot`, `PolicyRate`, `PolicyRateChange`, `"bis"`, `"cbc"`

@@ -37,7 +37,7 @@ var centralBankCmd = &cobra.Command{
 	Use:   "central-bank",
 	Short: "下載各國央行政策利率與升降息幅度到 raw cache (Cache central bank policy rates and changes)",
 	Long: `下載各國央行政策利率 (BIS WS_CBPOL; 台灣為中央銀行重貼現率) 並計算每次變動的 bp,
-每天一份快照寫入 <raw-dir>/central-bank/policy-rates/<YYYY-MM-DD>.json (2000-01-01 起).
+每天一份快照寫入 <raw-dir>/central-bank/policy-rates/<YYYY-MM-DD>.json (2010-01-01 起).
 同一天已存在的快照直接讀取, 除非加 --refresh.
 
 範例 (Examples):

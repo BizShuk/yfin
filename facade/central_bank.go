@@ -30,7 +30,7 @@ type PolicyRateChange = model.PolicyRateChange
 type PolicyRateSnapshot = model.PolicyRateSnapshot
 
 // PolicyRateHistoryStart is the window start of every cached snapshot.
-var PolicyRateHistoryStart = time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
+var PolicyRateHistoryStart = time.Date(2010, 1, 1, 0, 0, 0, 0, time.UTC)
 
 // CentralBankCountries lists the supported country codes (XM = euro area).
 func CentralBankCountries() []string { return centralbank.Countries() }
@@ -45,7 +45,7 @@ type CentralBankClient struct {
 }
 
 // NewCentralBankClient builds the default client: 1 QPS, 60s timeout,
-// 32 MiB body cap (the full BIS daily history since 2000 is about 4 MiB).
+// 32 MiB body cap (the full BIS daily history since 2000 is about 4 MiB; the cached window starts 2010).
 func NewCentralBankClient() *CentralBankClient {
 	hc := httpx.NewClient(&httpx.Config{
 		Timeout:          60 * time.Second,

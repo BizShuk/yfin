@@ -281,7 +281,7 @@ yfin mops --report t163sb20 --market sii --from 2026Q3 --refresh
 
 ### `central-bank`
 
-下載 24 家央行政策利率 (BIS `WS_CBPOL`; 台灣為中央銀行重貼現率 `EG28D01`), 計算每次變動的 bp, 每天一份 2000-01-01 起的快照寫入 `<raw-dir>/central-bank/policy-rates/<YYYY-MM-DD>.json`. 同日快照已存在就直接讀取. 任一來源失敗時仍印出已取得的央行, 但不寫快照並回 non-zero.
+下載 24 家央行政策利率 (BIS `WS_CBPOL`; 台灣為中央銀行重貼現率 `EG28D01`), 計算每次變動的 bp, 每天一份 2010-01-01 起的快照寫入 `<raw-dir>/central-bank/policy-rates/<YYYY-MM-DD>.json`. 同日快照已存在就直接讀取. 任一來源失敗時仍印出已取得的央行, 但不寫快照並回 non-zero.
 
 | 旗標 | 型別 | 預設值 | 說明 |
 | --- | --- | --- | --- |

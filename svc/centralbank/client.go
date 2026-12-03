@@ -97,29 +97,39 @@ func (c *Client) FetchPolicyRates(ctx context.Context, countries []string, since
 	return snapshot, errors.Join(errs...)
 }
 
+// MIN_CHANGE_BP is the smallest move recorded as a rate change; smaller
+// differences are data noise (e.g. BIS AU 4.5001 against 4.50).
+const MIN_CHANGE_BP = 1.0
+
 // BuildPolicyRate derives the current rate and the changes dated on or after
-// sinceDay from date-ordered observations.
+// sinceDay from date-ordered observations. Each observation is compared with
+// the last accepted rate, so sub-basis-point noise neither creates a change
+// nor shifts the baseline.
 func BuildPolicyRate(bank Bank, observations []Observation, sinceDay, asOf string) model.PolicyRate {
 	rate := model.PolicyRate{
 		Country:     bank.Country,
 		CentralBank: bank.Abbr,
 		Source:      bank.Source,
 		AsOf:        asOf,
-		Rate:        observations[len(observations)-1].Rate,
 		Changes:     []model.PolicyRateChange{},
 	}
-	for i := 1; i < len(observations); i++ {
-		previous, current := observations[i-1], observations[i]
-		if current.Rate == previous.Rate || current.Date < sinceDay {
+	accepted := observations[0].Rate
+	for _, current := range observations[1:] {
+		changeBP := math.Round((current.Rate-accepted)*1000) / 10
+		if math.Abs(changeBP) < MIN_CHANGE_BP {
 			continue
 		}
-		rate.Changes = append(rate.Changes, model.PolicyRateChange{
-			Date:         current.Date,
-			Rate:         current.Rate,
-			PreviousRate: previous.Rate,
-			ChangeBP:     math.Round((current.Rate-previous.Rate)*1000) / 10,
-		})
+		if current.Date >= sinceDay {
+			rate.Changes = append(rate.Changes, model.PolicyRateChange{
+				Date:         current.Date,
+				Rate:         current.Rate,
+				PreviousRate: accepted,
+				ChangeBP:     changeBP,
+			})
+		}
+		accepted = current.Rate
 	}
+	rate.Rate = accepted
 	if n := len(rate.Changes); n > 0 {
 		last := rate.Changes[n-1]
 		rate.LastChange = &last

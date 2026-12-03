@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bizshuk/yfin/model"
 	"github.com/bizshuk/yfin/utils/httpx"
 	"github.com/stretchr/testify/require"
 )
@@ -97,6 +98,21 @@ func TestFetchPolicyRatesUsesFetchDateAsCBCAsOf(t *testing.T) {
 	require.Equal(t, 2.0, tw.Rate)
 	require.Equal(t, 12.5, tw.LastChange.ChangeBP)
 	require.Len(t, caller.calls, 1, "BIS is not called for CBC-only requests")
+}
+
+func TestBuildPolicyRateIgnoresSubBasisPointNoise(t *testing.T) {
+	observations := []Observation{
+		{"2010-09-01", 4.5}, {"2010-09-03", 4.5001}, {"2010-09-06", 4.5},
+		{"2010-11-03", 4.75}, {"2010-11-23", 4.7538}, {"2010-11-24", 4.75},
+	}
+	rate := BuildPolicyRate(Bank{"AU", "RBA", SOURCE_BIS}, observations, "2010-01-01", "2010-11-24")
+	require.Equal(t, 4.75, rate.Rate)
+	require.Len(t, rate.Changes, 1)
+	require.Equal(t, policyChange("2010-11-03", 4.75, 4.5, 25), rate.Changes[0])
+}
+
+func policyChange(date string, rate, previous, bp float64) model.PolicyRateChange {
+	return model.PolicyRateChange{Date: date, Rate: rate, PreviousRate: previous, ChangeBP: bp}
 }
 
 func TestLookupRejectsUnsupportedCountry(t *testing.T) {
