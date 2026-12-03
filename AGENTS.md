@@ -31,7 +31,7 @@ Module path: `github.com/bizshuk/yfin`.
 
 ```mermaid
 flowchart TD
-    M["main.go"] --> C["cmd + cmd/{admin,dispatch,fundamentals,market,mops,scrape,twse}"]
+    M["main.go"] --> C["cmd + cmd/{admin,centralbank,dispatch,fundamentals,market,mops,scrape,twse}"]
     SOAK["cmd/soak<br/>(standalone binary)"] --> F
     SOAK --> CFG
     SOAK --> CFGE["config/example<br/>(embedded defaults)"]
@@ -45,7 +45,7 @@ flowchart TD
     C --> HX
     C --> CACHE["utils/cache"]
     C --> OB["utils/obsv"]
-    F --> S["svc/{yahoo,scrape,twse,mops}"]
+    F --> S["svc/{yahoo,scrape,twse,mops,centralbank}"]
     F --> CFG
     F --> MD
     F --> HX
@@ -62,7 +62,7 @@ flowchart TD
 | leaf               | `model`, `config/example`, `utils/obsv`, `utils/cache` | 無 (nothing internal)                                                                   |
 | infra              | `utils/httpx`                                          | `utils/obsv`                                                                            |
 | config adapter     | `config`                                               | `utils/httpx`                                                                           |
-| service            | `svc/{yahoo,scrape,twse}`                              | `model`, `utils/httpx`                                                                  |
+| service            | `svc/{yahoo,scrape,twse,mops,centralbank}`             | `model`, `utils/httpx`                                                                  |
 | facade             | `facade`                                               | `svc/*`, `model`, `config`, `utils/httpx`, `utils/cache`                                |
 | cmd                | `cmd`, `cmd/*`                                         | `facade`, `model`, `config`, `config/example`, `cmd/format`, `utils/{httpx,cache,obsv}` |
 | cmd formatter leaf | `cmd/format`                                           | `model` only                                                                            |
@@ -79,6 +79,7 @@ flowchart TD
 | Yahoo 網頁顯式爬蟲 (Yahoo Explicit Web Scraping)                             | `cmd/scrape`, `cmd/fundamentals`, `cmd/format`, `facade`, `svc/scrape`           | `yfin scrape`, `yfin comprehensive-stats`, `yfin comprehensive-profile`, `(*facade.Client).Scrape*` |
 | TWSE 臺灣證券交易所資料 (TWSE Open Data)                                     | `cmd/twse`, `facade`, `svc/twse`, `model`                                        | `yfin twse`, `facade.NewTwseClient()`, `(*facade.TwseClient).Dispatch`                              |
 | MOPS 公開資訊觀測站財報彙總 (MOPS Financial Summaries)                       | `cmd/mops`, `facade`, `svc/mops`, `model`                                        | `yfin mops`, `facade.NewMopsClient()`, `facade.NewCachedMopsClient()`                               |
+| 央行政策利率 (Central Bank Policy Rates) | `cmd/centralbank`, `facade`, `svc/centralbank`, `model` | `yfin central-bank`, `facade.NewCachedCentralBankClient()` |
 | Foundation 批次與持久化快取 (Foundation Batch & Read-Through Cache)          | `cmd/dispatch`, `facade`, `utils/cache`                                          | `yfin batch`, `(*facade.Client).FetchFoundation`, `facade.NewCached*Client`, `facade.NewRawCache`   |
 | 彈性傳輸、組態與穩定性驗證 (Resilient Transport, Config & Soak Verification) | `config`, `config/example`, `cmd/admin`, `cmd/soak`, `utils/httpx`, `utils/obsv` | `cmd.Execute()`, `yfin config`, `yfin version`, `go run ./cmd/soak`, `config.NewLoader`             |
 
@@ -96,11 +97,13 @@ flowchart TD
       request identity、atomic JSON persistence 與 legacy artifact reads。
     - `twse.go` / `twse_dispatch.go`: `TwseClient` 不透明 handle（含建構、`Dispatch`、no-data 判定）/ endpoint registry 與 fetcher map。
     - `mops.go`: `MopsClient` 與 `CachedMopsClient`（含 0.5 QPS、300s timeout 與 gzip header 設定）、`ValidateMopsRequest`、`MopsCachePath` 與 `MopsSummary`/`MopsTable` alias；持久化至 `<rawRoot>/mops/<report>/<market>_<YYYY>Q<n>.json`。
+    - `central_bank.go`: `CentralBankClient` 與 `CachedCentralBankClient`（1 QPS、60s timeout、32 MiB body cap）、`PolicyRate*` alias；每日一份 2000-01-01 起的完整快照持久化至 `<rawRoot>/central-bank/policy-rates/<YYYY-MM-DD>.json`，部分失敗不快取。
 - `svc/`: SDK-first business services (HTTP fetch + decode + validation only):
     - `svc/yahoo/`: Yahoo Finance raw HTTP API client（Crumb auth、chart API、quoteSummary、annual fundamentals-timeseries、news GraphQL）。`timeseries.go` 將最新 annual point 映射為 `model.FundamentalsSnapshot`；`news.go` 將 GraphQL `FinanceTickerListNews` (`lightyearList`) 映射為 `[]model.NewsItem`。Endpoint envelope 留在 service 內，不穿越 facade boundary。
     - `svc/scrape/`: Web scraping engine (robots.txt compliant, fills API gaps). Owns HTTP/parse logic + scrape-config types (`Config`/`EndpointConfig`/`RobotsPolicy`/`RegexConfig`)；HTTP defaults 由 `utils/httpx.DefaultScrapeConfig()` 單一擁有。DTOs 以 `model.*` types 穿越 layer。News 抽取依職責拆為 orchestration、JSON strategy、normalization、regex config 與 metrics。
     - `svc/twse/`: Taiwan Stock Exchange open data client + parsers. Owns HTTP/fetch logic + `Registry`/`Dispatcher`/`Fetcher`/`Endpoint` meta; the endpoint `*Response` envelope structs and `*Row` typed rows are re-exported as `model.*` aliases for cross-layer reuse.
     - `svc/mops/`: MOPS 公開資訊觀測站 (`mopsov.twse.com.tw/mops/web/ajax_<report>`) summary fetch + HTML `hasBorder` table parser (`t163sb04`/`t163sb05`/`t163sb20` for `sii`/`otc`), converts Gregorian year to ROC year, returns `*model.MopsSummary` or `ErrNoData`/`ErrTruncated`.
+    - `svc/centralbank/`: 央行政策利率 — BIS `WS_CBPOL` (`detail=dataonly` CSV, NaN 略過) 與中央銀行 `EG28D01` 重貼現率 (BOM, `YYYYMMDD`, 每列即一次變動) parser、國家 registry (24 家, XM=ECB, 無 SG) 與變動推導 (`change_bp = (rate - previous) * 100`)；單一來源失敗以 joined error 回報，不影響其他央行。
 - `model/`: Pure data types + normalization logic — the **lowest layer** of the dependency graph. Houses: facade-aligned SDK DTOs (`Bar`/`BarBatch`/`Quote`/`MarketData`/`CompanyInfo`/`FundamentalsSnapshot`/`FundamentalsLine`/`NewsItem`), `ScaledDecimal` precision type + helpers, `Security` + `InferMIC` + `CreateSecurity` + `ExchangeToMIC`, `Normalized*` / `Converted*` types + `ConvertTo` methods + `FXConverter`/`FXMeta`/`MockFXConverter`, raw Yahoo normalization functions (`NormalizeBars`/`Quote`/`Fundamentals`/`MarketData`/`CompanyInfo`), exchange-local `ToTradingDay` plus the deprecated UTC-only compatibility helper, scrape DTOs (`FetchMeta`/`ScrapeNewsItem`/`NewsStats`/value types/`Scaled` alias/`Currency` alias/`YahooNum`/`YahooInt`/`YahooString`/all comprehensive DTOs), TWSE `Response` envelope + endpoint `*Response` + `*Row` types, MOPS `MopsSummary`/`MopsTable`, and `scrape_convert.go` (DTO→model direct converters: `ScrapeFinancialsToSnapshot`/`BalanceSheet`/`CashFlow`/`KeyStatistics`/`Analysis`/`AnalystInsights` + `ScrapeNewsToItems`).
 - `utils/`: Shared infrastructure (`utils/*` may NOT import `svc/*`):
     - `utils/httpx/`: Resilient HTTP client — 單一共享 `http.Client` 與 connection pool，依 hostname 選用 immutable `HostProfile` 的 limiter、response body cap、request defaults 與 endpoint tag；未註冊主機沿用 `Config`。Breakers 仍獨立依 authority 加 optional context-only logical group 分組，不與 profile identity 合併。每個含 retries 的 logical request 只記錄一次最終 outcome。

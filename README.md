@@ -62,6 +62,20 @@
 
 ---
 
+### 央行政策利率 (Central Bank Policy Rates)
+
+每日抓取 24 家央行的政策利率, 計算每次升降息的幅度 (bp), 並以每日快照持久化至原始快取目錄. 來源為 BIS `WS_CBPOL` 日資料; 台灣改用中央銀行重貼現率開放資料 (`EG28D01`). 新加坡 MAS 以匯率政策取代政策利率, 不在清單內.
+
+`領域流程 (Domain Flow):`
+
+1. 呼叫端以 `CachedCentralBankClient` 查詢 (可指定國家代碼, 歐元區為 `"XM"`), 同一天已有快照就直接讀取.
+2. 若無當日快照或指定 `--refresh`, 系統抓取 2000-01-01 起的完整序列, 推導目前利率, `as_of` 與每次變動 (`previous_rate`, `change_bp`).
+3. 全部來源成功才寫入 `central-bank/policy-rates/<YYYY-MM-DD>.json`; 部分失敗時回傳已取得的央行並附錯誤, 不建立快取檔.
+
+`核心實體 (Key Entities):` `CachedCentralBankClient`, `PolicyRateSnapshot`, `PolicyRate`, `PolicyRateChange`, `"bis"`, `"cbc"`
+
+---
+
 ### Foundation 批次與持久化快取 (Foundation Batch & Read-Through Cache)
 
 以固定順序的 30 個 `Foundation Command` 清單驅動多標的批次擷取, 並為下游 Go 應用提供具目錄隔離與新鮮度檢查的 `Read-Through Cache` 邊界, 確保所有持久化原始資料皆由 `yfin` 統一寫入與讀取.

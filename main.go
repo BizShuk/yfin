@@ -8,6 +8,7 @@ import (
 
 	"github.com/bizshuk/yfin/cmd"
 	"github.com/bizshuk/yfin/cmd/admin"
+	"github.com/bizshuk/yfin/cmd/centralbank"
 	"github.com/bizshuk/yfin/cmd/dispatch"
 	"github.com/bizshuk/yfin/cmd/fundamentals"
 	"github.com/bizshuk/yfin/cmd/market"
@@ -21,6 +22,7 @@ func main() {
 	// Each sub-package owns its own cobra commands and exposes a single
 	// `Register(rootCmd)` entrypoint.
 	admin.Register(cmd.RootCmd)
+	centralbank.Register(cmd.RootCmd)
 	dispatch.Register(cmd.RootCmd)
 	fundamentals.Register(cmd.RootCmd)
 	market.Register(cmd.RootCmd)

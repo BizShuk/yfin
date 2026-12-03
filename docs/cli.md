@@ -32,6 +32,7 @@ yfin fundamentals --help
 yfin scrape --help
 yfin twse --help
 yfin mops --help
+yfin central-bank --help
 yfin batch --help
 yfin config --help
 
@@ -276,6 +277,22 @@ yfin twse --endpoint MI_WEEK --date 20221230 --pretty
 ```bash
 yfin mops --from 2021Q1 --to 2026Q3
 yfin mops --report t163sb20 --market sii --from 2026Q3 --refresh
+```
+
+### `central-bank`
+
+下載 24 家央行政策利率 (BIS `WS_CBPOL`; 台灣為中央銀行重貼現率 `EG28D01`), 計算每次變動的 bp, 每天一份 2000-01-01 起的快照寫入 `<raw-dir>/central-bank/policy-rates/<YYYY-MM-DD>.json`. 同日快照已存在就直接讀取. 任一來源失敗時仍印出已取得的央行, 但不寫快照並回 non-zero.
+
+| 旗標 | 型別 | 預設值 | 說明 |
+| --- | --- | --- | --- |
+| `--country` | string | `""` | 逗號分隔國家代碼 (預設全部; 歐元區為 `XM`) |
+| `--raw-dir` | string | `""` | Raw cache 根目錄 (預設 `<app data dir>/raw`) |
+| `--refresh` | bool | `false` | 重新下載今日快照 |
+| `--timeout` | duration | `5m0s` | 整體命令超時時間 |
+
+```bash
+yfin central-bank
+yfin central-bank --country US,TW,XM --refresh
 ```
 
 ### `batch`
