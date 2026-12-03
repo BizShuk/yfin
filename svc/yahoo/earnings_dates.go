@@ -1,4 +1,4 @@
-// Parses Yahoo `finance.yahoo.com/calendar/earnings` HTML into yfinance-style rows. Capacity: 1 constant URL + `EarningsDateRow` + `ParseEarningsDatesHTML` (table parser, symbol filter, nullable cells) + `FetchEarningsDates`; 6 internal helpers (`collectRows`, `extractText`, `normalizeHeader`, `getCell`, `parseCellFloat`).
+// Parses Yahoo `finance.yahoo.com/calendar/earnings` HTML into yfinance-style rows. Capacity: 1 constant URL + `EarningsDateRow` + `ParseEarningsDatesHTML` (table parser, symbol filter, nullable cells, "no results" page -> empty rows, US-Eastern earnings timestamp -> RFC3339) + `FetchEarningsDates`; 7 internal helpers (`collectRows`, `extractText`, `normalizeHeader`, `getCell`, `parseCellFloat`, `parseEarningsDate`).
 package yahoo
 
 import (
@@ -8,11 +8,14 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"golang.org/x/net/html"
 )
 
 // EarningsDateRow mirrors yfinance's earnings_dates DataFrame columns.
+// Date is the scheduled or reported earnings timestamp in RFC3339 with the
+// US-Eastern offset Yahoo displays (for example 2026-11-04T17:00:00-05:00).
 type EarningsDateRow struct {
 	Date        string   `json:"date"`
 	EPSEstimate *float64 `json:"eps_estimate,omitempty"`
@@ -21,6 +24,10 @@ type EarningsDateRow struct {
 }
 
 const earningsCalendarURL = "https://finance.yahoo.com/calendar/earnings"
+
+// earningsNoResultsMarker is the text Yahoo renders instead of the table for a
+// symbol without analyst coverage; that page is a valid empty result.
+const earningsNoResultsMarker = "We couldn't find any results"
 
 // ParseEarningsDatesHTML extracts earnings rows for `symbol` from the Yahoo
 // calendar/earnings HTML page. It is the table-row parser only (no network).
@@ -31,6 +38,9 @@ func ParseEarningsDatesHTML(body []byte, symbol string) ([]EarningsDateRow, erro
 	}
 	rows := collectRows(doc)
 	if len(rows) < 2 { // header + at least one data row
+		if strings.Contains(string(body), earningsNoResultsMarker) {
+			return []EarningsDateRow{}, nil
+		}
 		return nil, fmt.Errorf("earnings-dates: no rows found")
 	}
 	header := normalizeHeader(rows[0])
@@ -48,11 +58,15 @@ func ParseEarningsDatesHTML(body []byte, symbol string) ([]EarningsDateRow, erro
 			continue
 		}
 		row := EarningsDateRow{
-			Date:        strings.TrimSpace(getCell(r, idx, "date")),
-			EPSEstimate: parseCellFloat(getCell(r, idx, "eps estimate")),
-			ReportedEPS: parseCellFloat(getCell(r, idx, "reported eps")),
+			EPSEstimate: parseCellFloat(getCell(r, idx, "epsestimate")),
+			ReportedEPS: parseCellFloat(getCell(r, idx, "reportedeps")),
 			SurprisePct: parseCellFloat(getCell(r, idx, "surprise(%)")),
 		}
+		date, err := parseEarningsDate(getCell(r, idx, "earningsdate"))
+		if err != nil {
+			return nil, fmt.Errorf("earnings-dates %s: %w", symbol, err)
+		}
+		row.Date = date
 		out = append(out, row)
 	}
 	return out, nil
@@ -96,12 +110,45 @@ func extractText(n *html.Node) string {
 	return strings.TrimSpace(sb.String())
 }
 
+// normalizeHeader lowercases header cells and drops all whitespace so
+// "Surprise (%)" and "Earnings Date" match "surprise(%)" and "earningsdate".
 func normalizeHeader(row []string) []string {
 	out := make([]string, len(row))
 	for i, h := range row {
-		out[i] = strings.ToLower(strings.TrimSpace(h))
+		out[i] = strings.ToLower(strings.Join(strings.Fields(h), ""))
 	}
 	return out
+}
+
+// earningsDateZones maps the US-Eastern abbreviations Yahoo prints to fixed
+// offsets, so parsing needs no tzdata in minimal containers.
+var earningsDateZones = map[string]*time.Location{
+	"EST": time.FixedZone("EST", -5*60*60),
+	"EDT": time.FixedZone("EDT", -4*60*60),
+}
+
+// parseEarningsDate converts Yahoo's "November 4, 2026 at 5 PM EST" cell into
+// RFC3339. An empty cell stays empty; any other layout is an error.
+func parseEarningsDate(cell string) (string, error) {
+	cell = strings.TrimSpace(cell)
+	if cell == "" {
+		return "", nil
+	}
+	cut := strings.LastIndex(cell, " ")
+	if cut < 0 {
+		return "", fmt.Errorf("unrecognized earnings date %q", cell)
+	}
+	loc, ok := earningsDateZones[cell[cut+1:]]
+	if !ok {
+		return "", fmt.Errorf("unrecognized earnings date zone %q", cell)
+	}
+	local := cell[:cut]
+	for _, layout := range []string{"January 2, 2006 at 3 PM", "January 2, 2006 at 3:04 PM"} {
+		if t, err := time.ParseInLocation(layout, local, loc); err == nil {
+			return t.Format(time.RFC3339), nil
+		}
+	}
+	return "", fmt.Errorf("unrecognized earnings date %q", cell)
 }
 
 func getCell(row []string, idx map[string]int, key string) string {
