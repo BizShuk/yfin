@@ -14,10 +14,10 @@ type Dividend struct {
 }
 
 type Split struct {
-	Date        int64  `json:"date"`
-	Numerator   int    `json:"numerator"`
-	Denominator int    `json:"denominator"`
-	SplitRatio  string `json:"splitRatio"`
+	Date        int64   `json:"date"`
+	Numerator   float64 `json:"numerator"`
+	Denominator float64 `json:"denominator"`
+	SplitRatio  string  `json:"splitRatio"`
 }
 
 type ActionsDTO struct {

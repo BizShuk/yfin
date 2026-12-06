@@ -30,3 +30,12 @@ func TestExtractActions_NoEvents(t *testing.T) {
 	require.Empty(t, acts.Dividends)
 	require.Empty(t, acts.Splits)
 }
+
+func TestExtractActions_FloatSplitRatio(t *testing.T) {
+	raw := []byte(`{"chart":{"result":[{"events":{"splits":{"1700000000":{"numerator":1050.0,"denominator":1000.0,"splitRatio":"1050:1000","date":1700000000}}}}],"error":null}}`)
+	acts, err := ExtractActions(raw)
+	require.NoError(t, err)
+	require.Len(t, acts.Splits, 1)
+	require.Equal(t, 1050.0, acts.Splits[0].Numerator)
+	require.Equal(t, 1000.0, acts.Splits[0].Denominator)
+}
