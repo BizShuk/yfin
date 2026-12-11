@@ -249,8 +249,8 @@ func TestDataCorrectness_PricePrecision(t *testing.T) {
 
 	price := model.FromScaledDecimal(*quote.RegularMarketPrice)
 
-	// Validate scale is appropriate (should be 2 for USD)
-	assert.Equal(t, 2, int(quote.RegularMarketPrice.Scale), "Scale should be 2 for USD")
+	// Validate scale is appropriate (4 decimal places for every currency)
+	assert.Equal(t, 4, int(quote.RegularMarketPrice.Scale), "Scale should be 4 for USD")
 
 	// Validate price is reasonable (AAPL should be between $50 and $1000)
 	assert.Greater(t, price, 50.0, "Price should be > $50")

@@ -39,18 +39,11 @@ func (s ScaledDecimal) IsZero() bool {
 	return s.Scaled == 0
 }
 
-// GetScaleForCurrency returns the appropriate scale for a given currency
-// USD/EUR/GBP use scale 2 (cents), JPY uses scale 2
-func GetScaleForCurrency(currency string) int {
-	switch currency {
-	case "JPY":
-		return 2
-	case "USD", "EUR", "GBP", "CAD", "AUD", "CHF", "NZD":
-		return 2 // Use scale 2 for cents
-	default:
-		// Default to scale 2 for most currencies
-		return 2
-	}
+// GetScaleForCurrency returns the price scale for every currency.
+// US sub-penny names trade in 0.0001 increments. Scale 2 rounded those
+// prices to 0. Cent-priced names keep trailing zeros.
+func GetScaleForCurrency(string) int {
+	return 4
 }
 
 // ToScaledDecimal converts a float64 price to a scaled decimal
