@@ -4,23 +4,27 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"strings"
 
 	"github.com/bizshuk/yfin/model"
 )
 
-// FetchTWTB4U retrieves the daily day-trade targets and statistics for `date`.
+// FetchTWTB4U retrieves the daily day-trade targets and statistics for
+// `date`. Data holds one row per security; the market-total sheet stays in
+// Tables.
 func FetchTWTB4U(ctx context.Context, client *Client, date string, opts url.Values) (any, error) {
 	if date == "" {
 		return nil, fmt.Errorf("twse/TWTB4U: date is required")
 	}
-	q := url.Values{}
-	q.Set("date", date)
-	for k, vs := range opts {
-		for _, v := range vs {
-			q.Add(k, v)
-		}
+	q := queryWithDefaults(date, map[string]string{"selectType": "All"}, opts)
+	response, err := FetchJSON[model.TWTB4UResponse](ctx, client, "/dayTrading/TWTB4U", q)
+	if err != nil {
+		return nil, err
 	}
-	return FetchJSON[model.TWTB4UResponse](ctx, client, "/afterTrading/TWTB4U", q)
+	if response.Tables, err = promoteTable(&response.Response, response.Tables, "證券代號"); err != nil {
+		return nil, err
+	}
+	return response, nil
 }
 
 // ParseTWTB4URow converts one raw `data` row into a typed TWTB4URow.
@@ -29,10 +33,10 @@ func ParseTWTB4URow(row []string) (model.TWTB4URow, error) {
 		return model.TWTB4URow{}, fmt.Errorf("TWTB4U: row too short: %d cols", len(row))
 	}
 	return model.TWTB4URow{
-		Code:        row[0],
-		Name:        row[1],
-		TradeShares: ParseInt(row[2]),
-		TradeAmount: ParseInt(row[3]),
+		Code:        strings.TrimSpace(row[0]),
+		Name:        strings.TrimSpace(row[1]),
+		SuspendNote: strings.TrimSpace(row[2]),
+		TradeShares: ParseInt(row[3]),
 		BuyAmount:   ParseInt(row[4]),
 		SellAmount:  ParseInt(row[5]),
 	}, nil

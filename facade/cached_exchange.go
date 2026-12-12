@@ -15,41 +15,63 @@ import (
 	cacheutil "github.com/bizshuk/yfin/utils/cache"
 )
 
-type twseDispatcher interface {
+type exchangeDispatcher interface {
 	Dispatch(context.Context, string, string, url.Values) (any, error)
 }
 
-// CachedTwseClient adds persistent read-through caching to TWSE dispatches.
-type CachedTwseClient struct {
-	upstream twseDispatcher
+// exchangeCache is the read-through cache shared by the exchange clients. It
+// stores one file per request under <rawRoot>/<provider>/<endpoint>/.
+type exchangeCache struct {
+	provider string
+	upstream exchangeDispatcher
 	store    *cacheutil.JSONStore
 	mu       sync.Mutex
 }
+
+// CachedTwseClient adds persistent read-through caching to TWSE dispatches.
+type CachedTwseClient struct{ *exchangeCache }
+
+// CachedTpexClient adds persistent read-through caching to TPEx dispatches.
+type CachedTpexClient struct{ *exchangeCache }
 
 // NewCachedTwseClient builds a cache-backed TWSE client.
 func NewCachedTwseClient(rawRoot string) (*CachedTwseClient, error) {
 	return newCachedTwseClient(rawRoot, NewTwseClient())
 }
 
-func newCachedTwseClient(rawRoot string, upstream twseDispatcher) (*CachedTwseClient, error) {
-	if upstream == nil {
-		return nil, errors.New("facade: TWSE upstream is required")
+// NewCachedTpexClient builds a cache-backed TPEx client.
+func NewCachedTpexClient(rawRoot string) (*CachedTpexClient, error) {
+	cache, err := newExchangeCache(rawRoot, "tpex", NewTpexClient())
+	if err != nil {
+		return nil, err
 	}
+	return &CachedTpexClient{cache}, nil
+}
+
+func newCachedTwseClient(rawRoot string, upstream exchangeDispatcher) (*CachedTwseClient, error) {
+	cache, err := newExchangeCache(rawRoot, "twse", upstream)
+	if err != nil {
+		return nil, err
+	}
+	return &CachedTwseClient{cache}, nil
+}
+
+func newExchangeCache(rawRoot, provider string, upstream exchangeDispatcher) (*exchangeCache, error) {
 	store, err := cacheutil.NewJSONStore(rawRoot)
 	if err != nil {
 		return nil, err
 	}
-	return &CachedTwseClient{upstream: upstream, store: store}, nil
+	return &exchangeCache{provider: provider, upstream: upstream, store: store}, nil
 }
 
 // Dispatch returns an exact cached request or fetches and persists it.
-func (c *CachedTwseClient) Dispatch(
+func (c *exchangeCache) Dispatch(
 	ctx context.Context,
 	endpoint string,
 	date string,
 	options url.Values,
 ) (any, error) {
-	path, err := twseCachePath(endpoint, date, options)
+	path, err := exchangeCachePath(c.provider, endpoint, date, options)
 	if err != nil {
 		return nil, err
 	}
@@ -77,7 +99,7 @@ func (c *CachedTwseClient) Dispatch(
 	return value, nil
 }
 
-func (c *CachedTwseClient) read(path string) (any, error) {
+func (c *exchangeCache) read(path string) (any, error) {
 	var value any
 	if err := c.store.Read(path, &value); err != nil {
 		return nil, err
@@ -85,7 +107,7 @@ func (c *CachedTwseClient) read(path string) (any, error) {
 	return value, nil
 }
 
-func twseCachePath(endpoint, date string, options url.Values) (string, error) {
+func exchangeCachePath(provider, endpoint, date string, options url.Values) (string, error) {
 	endpointComponent, err := safeCacheComponent(endpoint)
 	if err != nil {
 		return "", err
@@ -96,7 +118,7 @@ func twseCachePath(endpoint, date string, options url.Values) (string, error) {
 	}
 	digest := sha256.Sum256([]byte(canonicalValues(options)))
 	return filepath.Join(
-		"twse",
+		provider,
 		endpointComponent,
 		fmt.Sprintf("%s_%s.json", dateComponent, hex.EncodeToString(digest[:])),
 	), nil

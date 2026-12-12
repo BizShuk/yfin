@@ -36,7 +36,7 @@ var Registry = map[string]Endpoint{
 	"MI_INDEX_PLUS": {Name: "MI_INDEX_PLUS", Board: "afterTrading", Path: "/afterTrading/MI_INDEX_PLUS", Description: "盤後定價交易"},
 	"MI_INDEX_ODD":  {Name: "MI_INDEX_ODD", Board: "afterTrading", Path: "/afterTrading/MI_INDEX_ODD", Description: "零股交易行情單"},
 	"MI_5MINS":      {Name: "MI_5MINS", Board: "afterTrading", Path: "/afterTrading/MI_5MINS", Description: "每5秒委託成交統計"},
-	"TWTB4U":        {Name: "TWTB4U", Board: "afterTrading", Path: "/afterTrading/TWTB4U", Description: "當日沖銷交易標的及統計"},
+	"TWTB4U":        {Name: "TWTB4U", Board: "dayTrading", Path: "/dayTrading/TWTB4U", Description: "當日沖銷交易標的及統計"},
 	"MI_MARGN":      {Name: "MI_MARGN", Board: "marginTrading", Path: "/marginTrading/MI_MARGN", Description: "融資融券餘額"},
 	"T86":           {Name: "T86", Board: "fund", Path: "/fund/T86", Description: "三大法人買賣超日報"},
 	"MI_QFIIS":      {Name: "MI_QFIIS", Board: "fund", Path: "/fund/MI_QFIIS", Description: "外資及陸資投資持股統計"},

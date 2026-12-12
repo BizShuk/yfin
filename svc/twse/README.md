@@ -33,7 +33,7 @@
 | 盤後定價交易 (MI_INDEX_PLUS)                | 特定單日<br>例：`20230515`          | `curl -X GET "https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX_PLUS?date=20230515&response=csv" -o MI_INDEX_PLUS_20230515.csv`         |
 | 零股交易行情單 (MI_INDEX_ODD)               | 特定單日<br>例：`20230515`          | `curl -X GET "https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX_ODD?date=20230515&response=csv" -o MI_INDEX_ODD_20230515.csv`           |
 | 每5秒委託成交統計 (MI_5MINS)                | 特定單日<br>例：`20230515`          | `curl -X GET "https://www.twse.com.tw/rwd/zh/afterTrading/MI_5MINS?date=20230515&response=csv" -o MI_5MINS_20230515.csv`                   |
-| 當日沖銷交易標的及統計 (TWTB4U)             | 特定單日<br>例：`20230515`          | `curl -X GET "https://www.twse.com.tw/rwd/zh/afterTrading/TWTB4U?date=20230515&response=csv" -o TWTB4U_20230515.csv`                       |
+| 當日沖銷交易標的及統計 (TWTB4U)             | 特定單日<br>例：`20230515`          | `curl -X GET "https://www.twse.com.tw/rwd/zh/dayTrading/TWTB4U?date=20230515&selectType=All&response=csv" -o TWTB4U_20230515.csv`                       |
 | 融資融券餘額 (MI_MARGN)                     | 特定單日<br>例：`20230515`          | `curl -X GET "https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?date=20230515&selectType=ALL&response=csv" -o MI_MARGN_20230515.csv`   |
 
 ### 盤後數據之衍生洞見與特徵工程

@@ -43,9 +43,9 @@
 | ----------- | -------------- | ----------------- | ------------- |
 | Foundation 命令 | Foundation Command | `FoundationCommands` 與 `FetchFoundation` 支援的 30 個固定順序 Yahoo 資料表面 | `facade/foundation.go` |
 | 原始快取根目錄 | Raw Root | 呼叫端指定並交由 `yfin` 獨家管理持久化快取檔案的根目錄 | `utils/cache/json_store.go`, `facade/raw_cache.go` |
-| 讀穿快取 | Read-Through Cache | 命中新鮮快取時直接回傳, 否則呼叫上游並原子寫入的快取門面 | `facade/cached_client.go`, `facade/cached_twse.go`, `facade/cached_foundation.go`, `facade/mops.go` |
+| 讀穿快取 | Read-Through Cache | 命中新鮮快取時直接回傳, 否則呼叫上游並原子寫入的快取門面 | `facade/cached_client.go`, `facade/cached_exchange.go`, `facade/cached_foundation.go`, `facade/mops.go` |
 | 刷新層級 | Refresh Tier | 指派給 foundation command 的新鮮度檢查週期 | `utils/cache/refresh.go` (`RefreshMap`) |
-| 請求識別 | Request Identity | 由所有可改變回應內容的輸入參數雜湊或組合而成的穩定快取鍵 | `facade/cached_client.go`, `facade/cached_twse.go` |
+| 請求識別 | Request Identity | 由所有可改變回應內容的輸入參數雜湊或組合而成的穩定快取鍵 | `facade/cached_client.go`, `facade/cached_exchange.go` |
 
 ## 彈性傳輸、組態與穩定性驗證 (Resilient Transport, Config & Soak Verification)
 
@@ -93,6 +93,7 @@
 | 縮寫 | 全稱 | 說明 |
 | ---- | ---- | ---- |
 | TWSE | Taiwan Stock Exchange | 臺灣證券交易所開放資料來源 (`svc/twse`) |
+| TPEx | Taipei Exchange | 證券櫃檯買賣中心每日盤後資料來源 (`svc/tpex`) |
 | MOPS | Market Observation Post System | 臺灣公開資訊觀測站財報彙總來源 (`svc/mops`) |
 | MIC | Market Identifier Code | ISO 10383 交易所識別代碼 (`model.InferMIC`) |
 | OHLCV | Open, High, Low, Close, Volume | 每日行情柱狀資料欄位集合 (`model.Bar`) |

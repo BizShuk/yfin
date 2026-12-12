@@ -45,7 +45,7 @@ flowchart TD
     C --> HX
     C --> CACHE["utils/cache"]
     C --> OB["utils/obsv"]
-    F --> S["svc/{yahoo,scrape,twse,mops,centralbank}"]
+    F --> S["svc/{yahoo,scrape,twse,tpex,mops,centralbank}"]
     F --> CFG
     F --> MD
     F --> HX
@@ -62,7 +62,7 @@ flowchart TD
 | leaf               | `model`, `config/example`, `utils/obsv`, `utils/cache` | 無 (nothing internal)                                                                   |
 | infra              | `utils/httpx`                                          | `utils/obsv`                                                                            |
 | config adapter     | `config`                                               | `utils/httpx`                                                                           |
-| service            | `svc/{yahoo,scrape,twse,mops,centralbank}`             | `model`, `utils/httpx`                                                                  |
+| service            | `svc/{yahoo,scrape,twse,tpex,mops,centralbank}`             | `model`, `utils/httpx`                                                                  |
 | facade             | `facade`                                               | `svc/*`, `model`, `config`, `utils/httpx`, `utils/cache`                                |
 | cmd                | `cmd`, `cmd/*`                                         | `facade`, `model`, `config`, `config/example`, `cmd/format`, `utils/{httpx,cache,obsv}` |
 | cmd formatter leaf | `cmd/format`                                           | `model` only                                                                            |
@@ -78,6 +78,7 @@ flowchart TD
 | Yahoo 行情與基本面擷取 (Yahoo Market & Fundamentals Data)                    | `cmd/market`, `cmd/fundamentals`, `facade`, `svc/yahoo`, `model`                 | `yfin pull`, `yfin quote`, `yfin fundamentals`, `(*facade.Client).Fetch*`                           |
 | Yahoo 網頁顯式爬蟲 (Yahoo Explicit Web Scraping)                             | `cmd/scrape`, `cmd/fundamentals`, `cmd/format`, `facade`, `svc/scrape`           | `yfin scrape`, `yfin comprehensive-stats`, `yfin comprehensive-profile`, `(*facade.Client).Scrape*` |
 | TWSE 臺灣證券交易所資料 (TWSE Open Data)                                     | `cmd/twse`, `facade`, `svc/twse`, `model`                                        | `yfin twse`, `facade.NewTwseClient()`, `(*facade.TwseClient).Dispatch`                              |
+| TPEx 證券櫃檯買賣中心資料 (TPEx Daily Sheets) | `facade`, `svc/tpex`, `model` | `facade.NewTpexClient()`, `facade.NewCachedTpexClient()`, `(*facade.TpexClient).Dispatch` |
 | MOPS 公開資訊觀測站財報彙總 (MOPS Financial Summaries)                       | `cmd/mops`, `facade`, `svc/mops`, `model`                                        | `yfin mops`, `facade.NewMopsClient()`, `facade.NewCachedMopsClient()`                               |
 | 央行政策利率 (Central Bank Policy Rates) | `cmd/centralbank`, `facade`, `svc/centralbank`, `model` | `yfin central-bank`, `facade.NewCachedCentralBankClient()` |
 | Foundation 批次與持久化快取 (Foundation Batch & Read-Through Cache)          | `cmd/dispatch`, `facade`, `utils/cache`                                          | `yfin batch`, `(*facade.Client).FetchFoundation`, `facade.NewCached*Client`, `facade.NewRawCache`   |
@@ -92,7 +93,7 @@ flowchart TD
     - `client_norm.go`: `Fetch*Norm` 變體，回傳 `*model.Normalized*`（保留 ScaledDecimal 精度）。
     - `client_scrape.go` + `client_scrape_{financials,profile,statistics}.go`: scrape snapshot、完整 financials/profile/statistics DTO、analysis projection 與 model converter。
     - `foundation.go`: `FoundationCommands` ordered manifest 與 `FetchFoundation` generic dispatch；`cmd/dispatch` 與 downstream SDK consumer 共用同一套 command-to-provider mapping。
-    - `cached_client.go` / `cached_twse.go` / `cached_foundation.go` /
+    - `cached_client.go` / `cached_exchange.go` (TWSE 與 TPEx 共用) / `cached_foundation.go` /
       `raw_cache.go`: downstream 傳入 raw root；yfin 擁有 read-through policy、
       request identity、atomic JSON persistence 與 legacy artifact reads。
     - `twse.go` / `twse_dispatch.go`: `TwseClient` 不透明 handle（含建構、`Dispatch`、no-data 判定）/ endpoint registry 與 fetcher map。
@@ -102,6 +103,7 @@ flowchart TD
     - `svc/yahoo/`: Yahoo Finance raw HTTP API client（Crumb auth、chart API、quoteSummary、annual fundamentals-timeseries、news GraphQL）。`timeseries.go` 將最新 annual point 映射為 `model.FundamentalsSnapshot`；`news.go` 將 GraphQL `FinanceTickerListNews` (`lightyearList`) 映射為 `[]model.NewsItem`。Endpoint envelope 留在 service 內，不穿越 facade boundary。
     - `svc/scrape/`: Web scraping engine (robots.txt compliant, fills API gaps). Owns HTTP/parse logic + scrape-config types (`Config`/`EndpointConfig`/`RobotsPolicy`/`RegexConfig`)；HTTP defaults 由 `utils/httpx.DefaultScrapeConfig()` 單一擁有。DTOs 以 `model.*` types 穿越 layer。News 抽取依職責拆為 orchestration、JSON strategy、normalization、regex config 與 metrics。
     - `svc/twse/`: Taiwan Stock Exchange open data client + parsers. Owns HTTP/fetch logic + `Registry`/`Dispatcher`/`Fetcher`/`Endpoint` meta; the endpoint `*Response` envelope structs and `*Row` typed rows are re-exported as `model.*` aliases for cross-layer reuse.
+    - `svc/tpex/`: 證券櫃檯買賣中心 (`www.tpex.org.tw/www/zh-tw`) 每日盤後表: `QUOTES` / `INSTITUTIONAL` / `MARGIN` / `DAY_TRADE`. 回應日期與請求不符即報錯, 無資料列回 `ErrNoData`; row parser 對映到 TWSE 同義 row type. SDK only, 無 CLI.
     - `svc/mops/`: MOPS 公開資訊觀測站 (`mopsov.twse.com.tw/mops/web/ajax_<report>`) summary fetch + HTML `hasBorder` table parser (`t163sb04`/`t163sb05`/`t163sb20` for `sii`/`otc`), converts Gregorian year to ROC year, returns `*model.MopsSummary` or `ErrNoData`/`ErrTruncated`.
     - `svc/centralbank/`: 央行政策利率 — BIS `WS_CBPOL` (`detail=dataonly` CSV, NaN 略過) 與中央銀行 `EG28D01` 重貼現率 (BOM, `YYYYMMDD`, 每列即一次變動) parser、國家 registry (24 家, XM=ECB, 無 SG) 與變動推導 (`change_bp = (rate - previous) * 100`，與上一個已採用利率差距 < `MIN_CHANGE_BP` 1bp 視為雜訊)；單一來源失敗以 joined error 回報，不影響其他央行。
 - `model/`: Pure data types + normalization logic — the **lowest layer** of the dependency graph. Houses: facade-aligned SDK DTOs (`Bar`/`BarBatch`/`Quote`/`MarketData`/`CompanyInfo`/`FundamentalsSnapshot`/`FundamentalsLine`/`NewsItem`), `ScaledDecimal` precision type + helpers, `Security` + `InferMIC` + `CreateSecurity` + `ExchangeToMIC`, `Normalized*` / `Converted*` types + `ConvertTo` methods + `FXConverter`/`FXMeta`/`MockFXConverter`, raw Yahoo normalization functions (`NormalizeBars`/`Quote`/`Fundamentals`/`MarketData`/`CompanyInfo`), exchange-local `ToTradingDay` plus the deprecated UTC-only compatibility helper, scrape DTOs (`FetchMeta`/`ScrapeNewsItem`/`NewsStats`/value types/`Scaled` alias/`Currency` alias/`YahooNum`/`YahooInt`/`YahooString`/all comprehensive DTOs), TWSE `Response` envelope + endpoint `*Response` + `*Row` types, MOPS `MopsSummary`/`MopsTable`, and `scrape_convert.go` (DTO→model direct converters: `ScrapeFinancialsToSnapshot`/`BalanceSheet`/`CashFlow`/`KeyStatistics`/`Analysis`/`AnalystInsights` + `ScrapeNewsToItems`).
@@ -137,7 +139,7 @@ flowchart TD
 >
 > **Downstream cache ownership contract:** Stock 等 consumer 可提供自己的
 > app raw root，但不得自行實作 Yahoo/TWSE transport 或 raw persistence。
-> `NewCachedClient`、`NewCachedTwseClient`、`NewCachedFoundationClient`、`NewCachedMopsClient` 與
+> `NewCachedClient`、`NewCachedTwseClient`、`NewCachedTpexClient`、`NewCachedFoundationClient`、`NewCachedMopsClient` 與
 > `NewRawCache` 是唯一支援的 cache boundary。決策記錄見
 > [downstream cache ownership](docs/memory/2026-07-29-downstream-cache-ownership.md)。
 

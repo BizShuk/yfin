@@ -32,11 +32,32 @@ type Response struct {
 // importing reflection.
 func (r *Response) GetStat() string { return r.Stat }
 
+// Table is one sheet of an exchange response that groups rows under `tables`
+// instead of the top-level `fields`/`data` pair.
+type Table struct {
+	Title  string     `json:"title,omitempty"`
+	Fields []string   `json:"fields,omitempty"`
+	Data   [][]string `json:"data,omitempty"`
+	Notes  []string   `json:"notes,omitempty"`
+}
+
 // MI_INDEXResponse embeds the common Response envelope and adds the
-// `date` field that TWSE returns on this endpoint.
+// `date` field that TWSE returns on this endpoint. The live payload carries
+// index, market-total and per-security quote sheets in Tables.
 type MI_INDEXResponse struct {
 	Response
-	Date string `json:"date"`
+	Date   string  `json:"date"`
+	Tables []Table `json:"tables,omitempty"`
+}
+
+// ExchangeQuoteRow is one security's traded totals for one session, from the
+// TWSE MI_INDEX quote sheet or the TPEx daily quotes.
+type ExchangeQuoteRow struct {
+	Code         string // 證券代號
+	Name         string // 證券名稱
+	Volume       int64  // 成交股數
+	Transactions int64  // 成交筆數
+	Amount       int64  // 成交金額 (TWD)
 }
 
 // GetStat returns the embedded stat field.
@@ -138,43 +159,55 @@ type MI_5MINSRow struct {
 	CumTradeLots   int64  // 累計成交張數
 }
 
-// TWTB4UResponse — daily day-trade targets and statistics.
+// TWTB4UResponse — daily day-trade targets and statistics. Fields/Data hold
+// the per-security sheet; Tables keeps the market-total sheet.
 type TWTB4UResponse struct {
 	Response
-	Date string `json:"date"`
+	Date   string  `json:"date"`
+	Tables []Table `json:"tables,omitempty"`
 }
 
 // GetStat returns the embedded stat field.
 func (r *TWTB4UResponse) GetStat() string { return r.Response.Stat }
 
-// TWTB4URow is one row of the TWTB4U table.
+// TWTB4URow is one security's day-trade totals (TWSE TWTB4U and TPEx
+// intraday/stat publish the same columns).
 type TWTB4URow struct {
 	Code        string // 證券代號
 	Name        string // 證券名稱
+	SuspendNote string // 暫停現股賣出後現款買進當沖註記
 	TradeShares int64  // 當日沖銷交易成交股數
-	TradeAmount int64  // 當日沖銷交易成交金額
 	BuyAmount   int64  // 當日沖銷交易買進成交金額
 	SellAmount  int64  // 當日沖銷交易賣出成交金額
 }
 
-// MI_MARGNResponse — margin trading balance.
+// MI_MARGNResponse — margin trading balance. Fields/Data hold the
+// per-security sheet; Tables keeps the market-total sheet.
 type MI_MARGNResponse struct {
 	Response
-	Date string `json:"date"`
+	Date   string  `json:"date"`
+	Tables []Table `json:"tables,omitempty"`
 }
 
-// MI_MARGNRow is one row of the MI_MARGN table.
+// MI_MARGNRow is one security's margin and short balances in board lots
+// (張). TWSE MI_MARGN and TPEx margin/balance both map onto it.
 type MI_MARGNRow struct {
-	Code          string // 股票代號
-	Name          string // 股票名稱
-	MarginBuy     int64  // 融資買進
-	MarginSell    int64  // 融資賣出
-	MarginRepay   int64  // 融資現償
-	MarginBalance int64  // 融資餘額
-	ShortBuy      int64  // 融券買進
-	ShortSell     int64  // 融券賣出
-	ShortRepay    int64  // 融券現償
-	ShortBalance  int64  // 融券餘額
+	Code              string // 股票代號
+	Name              string // 股票名稱
+	MarginBuy         int64  // 融資買進
+	MarginSell        int64  // 融資賣出
+	MarginRepay       int64  // 融資現金償還
+	MarginPrevBalance int64  // 融資前日餘額
+	MarginBalance     int64  // 融資今日餘額
+	MarginLimit       int64  // 融資限額
+	ShortBuy          int64  // 融券買進
+	ShortSell         int64  // 融券賣出
+	ShortRepay        int64  // 融券現券償還
+	ShortPrevBalance  int64  // 融券前日餘額
+	ShortBalance      int64  // 融券今日餘額
+	ShortLimit        int64  // 融券限額
+	Offset            int64  // 資券互抵
+	Note              string // 註記
 }
 
 // T86Response — daily aggregated three-institution net buy/sell.

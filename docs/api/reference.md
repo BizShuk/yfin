@@ -93,6 +93,7 @@ facade.MopsCachePath(...)
 | --- | --- |
 | `NewCachedClient(rawRoot)` | Yahoo daily bars |
 | `NewCachedTwseClient(rawRoot)` | TWSE endpoint requests |
+| `NewCachedTpexClient(rawRoot)` | TPEx daily sheets (`TPEX_QUOTES`, `TPEX_INSTITUTIONAL`, `TPEX_MARGIN`, `TPEX_DAY_TRADE`) |
 | `NewCachedFoundationClient(rawRoot)` | Foundation commands |
 | `NewCachedMopsClient(rawRoot)` | MOPS quarterly summary reports |
 | `NewRawCache(rawRoot)` | Legacy JSON reads |
