@@ -34,10 +34,19 @@ func TestFetchTWTB4U_Decode(t *testing.T) {
 
 func TestFetchTWTB4U_EmptySheetIsNoData(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`{"stat":"OK","date":"20261206","tables":[{"fields":["證券代號"],"data":[]},{}]}`))
+		_, _ = w.Write([]byte(`{"stat":"OK","date":"20261206","tables":[{"fields":["當日沖銷交易成交股數"],"data":[]},{}]}`))
 	}))
 	defer srv.Close()
 	_, err := FetchTWTB4U(context.Background(), newTestClient(t, srv), "20261206", nil)
+	require.ErrorIs(t, err, ErrNoData)
+}
+
+func TestFetchTWTB4U_EligibleListWithoutStatisticsIsNoData(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"stat":"OK","date":"20261023","tables":[{"title":"115年10月23日 當日沖銷交易標的","fields":["證券代號","證券名稱","暫停現股賣出後\\n現款買進當沖註記"],"data":[["2330","台積電","Y"]]},{}]}`))
+	}))
+	defer srv.Close()
+	_, err := FetchTWTB4U(context.Background(), newTestClient(t, srv), "20261023", nil)
 	require.ErrorIs(t, err, ErrNoData)
 }
 

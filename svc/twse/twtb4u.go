@@ -11,7 +11,8 @@ import (
 
 // FetchTWTB4U retrieves the daily day-trade targets and statistics for
 // `date`. Data holds one row per security; the market-total sheet stays in
-// Tables.
+// Tables. On a closed day, or before the statistics are out, TWSE answers with
+// a three-column list of eligible securities; that is ErrNoData.
 func FetchTWTB4U(ctx context.Context, client *Client, date string, opts url.Values) (any, error) {
 	if date == "" {
 		return nil, fmt.Errorf("twse/TWTB4U: date is required")
@@ -21,7 +22,7 @@ func FetchTWTB4U(ctx context.Context, client *Client, date string, opts url.Valu
 	if err != nil {
 		return nil, err
 	}
-	if response.Tables, err = promoteTable(&response.Response, response.Tables, "證券代號"); err != nil {
+	if response.Tables, err = promoteTable(&response.Response, response.Tables, "當日沖銷交易成交股數"); err != nil {
 		return nil, err
 	}
 	return response, nil

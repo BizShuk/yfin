@@ -11,16 +11,16 @@ import (
 	"github.com/bizshuk/yfin/model"
 )
 
-// promoteTable moves the first sheet that has a column named codeField and at
+// promoteTable moves the first sheet that has a column named requiredField and at
 // least one row into response.Fields/Data and returns the other sheets. A
 // response that already has top-level rows is left alone.
-func promoteTable(response *model.Response, tables []model.Table, codeField string) ([]model.Table, error) {
+func promoteTable(response *model.Response, tables []model.Table, requiredField string) ([]model.Table, error) {
 	if len(response.Data) > 0 {
 		return tables, nil
 	}
 	index := slices.IndexFunc(tables, func(table model.Table) bool {
 		return len(table.Data) > 0 && slices.ContainsFunc(table.Fields, func(field string) bool {
-			return strings.TrimSpace(field) == codeField
+			return strings.TrimSpace(field) == requiredField
 		})
 	})
 	if index < 0 {
