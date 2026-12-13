@@ -58,11 +58,10 @@ func (s *JSONStore) Write(relativePath string, value any) error {
 	if err != nil {
 		return err
 	}
-	body, err := json.MarshalIndent(value, "", "  ")
+	body, err := encodeLayout(value)
 	if err != nil {
 		return fmt.Errorf("cache: encode %s: %w", relativePath, err)
 	}
-	body = append(body, '\n')
 
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o755); err != nil {

@@ -40,7 +40,7 @@ type endpoint struct {
 
 var endpoints = map[string]endpoint{
 	QUOTES:        {"/afterTrading/otc", map[string]string{"type": "EW"}, "代號", 10},
-	INSTITUTIONAL: {"/insti/dailyTrade", map[string]string{"type": "Daily", "sect": "EW"}, "代號", 24},
+	INSTITUTIONAL: {"/insti/dailyTrade", map[string]string{"type": "Daily", "sect": "EW"}, "代號", INSTITUTIONAL_LEGACY_COLUMNS},
 	MARGIN:        {"/margin/balance", nil, "代號", 20},
 	DAY_TRADE:     {"/intraday/stat", map[string]string{"type": "Daily"}, "證券代號", 6},
 }

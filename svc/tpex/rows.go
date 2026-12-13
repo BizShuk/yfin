@@ -32,27 +32,37 @@ func ParseQuoteRow(row []string) (model.ExchangeQuoteRow, error) {
 	}, nil
 }
 
-// ParseInstitutionalRow reads one INSTITUTIONAL row. Foreign and dealer use
-// the published subtotals (foreign incl. foreign dealers; dealer
-// proprietary plus hedge).
+// INSTITUTIONAL layouts: before 2018-01-15 TPEx published 16 columns (one
+// foreign group, dealer subtotal first); since then 24 columns (foreign
+// investors and foreign dealers split, published subtotals per group).
+const (
+	INSTITUTIONAL_LEGACY_COLUMNS = 16
+	INSTITUTIONAL_COLUMNS        = 24
+)
+
+// ParseInstitutionalRow reads one INSTITUTIONAL row in either layout. Foreign
+// includes foreign dealers; dealer buy/sell sum proprietary and hedge.
 func ParseInstitutionalRow(row []string) (model.T86Row, error) {
-	if err := checkColumns(INSTITUTIONAL, row); err != nil {
-		return model.T86Row{}, err
+	n := func(i int) int64 { return parseInt(row[i]) }
+	out := model.T86Row{}
+	switch {
+	case len(row) >= INSTITUTIONAL_COLUMNS:
+		out.ForeignBuy, out.ForeignSell, out.ForeignNet = n(8), n(9), n(10)
+		out.TrustBuy, out.TrustSell, out.TrustNet = n(11), n(12), n(13)
+		out.DealerBuy, out.DealerSell, out.DealerNet = n(20), n(21), n(22)
+		out.TotalNet = n(23)
+	case len(row) >= INSTITUTIONAL_LEGACY_COLUMNS:
+		out.ForeignBuy, out.ForeignSell, out.ForeignNet = n(2), n(3), n(4)
+		out.TrustBuy, out.TrustSell, out.TrustNet = n(5), n(6), n(7)
+		out.DealerNet = n(8)
+		out.DealerBuy, out.DealerSell = n(9)+n(12), n(10)+n(13)
+		out.TotalNet = n(15)
+	default:
+		return model.T86Row{}, fmt.Errorf("tpex/%s: row too short: %d cols, want %d or %d",
+			INSTITUTIONAL, len(row), INSTITUTIONAL_LEGACY_COLUMNS, INSTITUTIONAL_COLUMNS)
 	}
-	return model.T86Row{
-		Code:        strings.TrimSpace(row[0]),
-		Name:        strings.TrimSpace(row[1]),
-		ForeignBuy:  parseInt(row[8]),
-		ForeignSell: parseInt(row[9]),
-		ForeignNet:  parseInt(row[10]),
-		TrustBuy:    parseInt(row[11]),
-		TrustSell:   parseInt(row[12]),
-		TrustNet:    parseInt(row[13]),
-		DealerBuy:   parseInt(row[20]),
-		DealerSell:  parseInt(row[21]),
-		DealerNet:   parseInt(row[22]),
-		TotalNet:    parseInt(row[23]),
-	}, nil
+	out.Code, out.Name = strings.TrimSpace(row[0]), strings.TrimSpace(row[1])
+	return out, nil
 }
 
 // ParseMarginRow reads one MARGIN row. TPEx lists the previous balance first

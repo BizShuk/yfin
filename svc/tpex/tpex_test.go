@@ -93,3 +93,25 @@ func TestFetchRejectsHolidayAndWrongDate(t *testing.T) {
 	_, err = serve(t, nil, nil).Fetch(ctx, "NOPE", "20261210")
 	require.ErrorContains(t, err, "unknown endpoint")
 }
+
+// TestInstitutionalLegacyLayout covers the 16-column sheet TPEx served
+// before 2018-01-15 (row taken from the live 2018-01-12 response).
+func TestInstitutionalLegacyLayout(t *testing.T) {
+	row, err := ParseInstitutionalRow([]string{"3105", "穩懋", "1,996,000", "5,486,000", "-3,490,000",
+		"58,000", "842,000", "-784,000", "140,000", "266,000", "363,000", "-97,000",
+		"339,000", "102,000", "237,000", "-4,134,000"})
+	require.NoError(t, err)
+	require.Equal(t, model.T86Row{
+		Code: "3105", Name: "穩懋",
+		ForeignBuy: 1996000, ForeignSell: 5486000, ForeignNet: -3490000,
+		TrustBuy: 58000, TrustSell: 842000, TrustNet: -784000,
+		DealerBuy: 605000, DealerSell: 465000, DealerNet: 140000,
+		TotalNet: -4134000,
+	}, row)
+	require.Equal(t, row.TotalNet, row.ForeignNet+row.TrustNet+row.DealerNet)
+}
+
+func TestInstitutionalRejectsShortRow(t *testing.T) {
+	_, err := ParseInstitutionalRow(make([]string, 15))
+	require.ErrorContains(t, err, "want 16 or 24")
+}
