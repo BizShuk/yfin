@@ -1,4 +1,4 @@
-// t86_test.go — `FetchT86` decode verifying selectType=ALL + 12-column three-institution row + no-data. Capacity: 2 test cases.
+// t86_test.go — `FetchT86` decode verifying selectType=ALL + T86 decode + 12/16/19-column layouts + no-data. Capacity: 3 test cases.
 package twse
 
 import (
@@ -25,9 +25,9 @@ func TestFetchT86_Decode(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"stat":   "OK",
 			"title":  "三大法人買賣超日報",
-			"fields": []string{"證券代號", "證券名稱", "外陸資買進股數", "外陸資賣出股數", "外陸資買賣超股數", "投信買進股數", "投信賣出股數", "投信買賣超股數", "自營商買進股數", "自營商賣出股數", "自營商買賣超股數", "三大法人買賣超股數"},
+			"fields": []string{"證券代號", "證券名稱", "外陸資買進股數", "外陸資賣出股數", "外陸資買賣超股數", "投信買進股數", "投信賣出股數", "投信買賣超股數", "自營商買賣超股數", "自營商買進股數", "自營商賣出股數", "三大法人買賣超股數"},
 			"data": [][]string{
-				{"2330", "台積電", "100,000", "50,000", "+50,000", "20,000", "10,000", "+10,000", "5,000", "3,000", "+2,000", "+62,000"},
+				{"2330", "台積電", "100,000", "50,000", "+50,000", "20,000", "10,000", "+10,000", "+2,000", "5,000", "3,000", "+62,000"},
 			},
 			"date": "20260620",
 		})
@@ -105,5 +105,44 @@ func TestFetchT86_NoData(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "no data") {
 		t.Fatalf("expected ErrNoData, got: %v", err)
+	}
+}
+
+func TestParseT86Row_Layouts(t *testing.T) {
+	cases := []struct {
+		name string
+		row  []string
+		want model.T86Row
+	}{
+		{"12 cols", []string{"2330", "台積電", "100", "50", "50", "20", "10", "10", "2", "5", "3", "62"},
+			model.T86Row{Code: "2330", Name: "台積電", ForeignBuy: 100, ForeignSell: 50, ForeignNet: 50,
+				TrustBuy: 20, TrustSell: 10, TrustNet: 10, DealerBuy: 5, DealerSell: 3, DealerNet: 2, TotalNet: 62}},
+		{"16 cols", []string{"2330", "台積電", "100", "50", "50", "20", "10", "10", "3", "5", "3", "2", "4", "3", "1", "63"},
+			model.T86Row{Code: "2330", Name: "台積電", ForeignBuy: 100, ForeignSell: 50, ForeignNet: 50,
+				TrustBuy: 20, TrustSell: 10, TrustNet: 10, DealerBuy: 9, DealerSell: 6, DealerNet: 3, TotalNet: 63}},
+		// TWSE 2022-12-02 raw row.
+		{"19 cols", []string{"2330", "台積電          ", "14,983,285", "20,926,521", "-5,943,236", "0", "0", "0",
+			"258,000", "165,206", "92,794", "-1,941,022", "153,000", "1,283,300", "-1,130,300",
+			"185,000", "995,722", "-810,722", "-7,791,464"},
+			model.T86Row{Code: "2330", Name: "台積電", ForeignBuy: 14983285, ForeignSell: 20926521, ForeignNet: -5943236,
+				TrustBuy: 258000, TrustSell: 165206, TrustNet: 92794,
+				DealerBuy: 338000, DealerSell: 2279022, DealerNet: -1941022, TotalNet: -7791464}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := ParseT86Row(tc.row)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != tc.want {
+				t.Fatalf("got %+v\nwant %+v", got, tc.want)
+			}
+			if got.TotalNet != got.ForeignNet+got.TrustNet+got.DealerNet {
+				t.Fatalf("total %d != sum of nets", got.TotalNet)
+			}
+		})
+	}
+	if _, err := ParseT86Row(make([]string, 13)); err == nil {
+		t.Fatal("expected error for unknown layout")
 	}
 }
