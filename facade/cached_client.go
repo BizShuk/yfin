@@ -22,6 +22,10 @@ type dailyBarsFetcher interface {
 
 const dailyBarsCacheVersion = "v4"
 
+// DAILY_BARS_REQUEST_LAYOUT formats the start and end of a cached daily-bars
+// request file name.
+const DAILY_BARS_REQUEST_LAYOUT = "20060102T150405Z"
+
 // CachedClient adds persistent read-through caching to Yahoo daily bars.
 type CachedClient struct {
 	upstream dailyBarsFetcher
@@ -87,6 +91,22 @@ func (c *CachedClient) FetchDailyBars(
 
 // LoadDailyBars merges all cached daily-bar requests for symbol.
 func (c *CachedClient) LoadDailyBars(symbol string) (*BarBatch, error) {
+	return c.loadDailyBars(symbol, "", "")
+}
+
+// LoadDailyBarsRange merges the cached daily-bar requests for symbol whose
+// request window overlaps [from, to] (YYYY-MM-DD, inclusive) and returns
+// only the bars dated inside it. Requests outside the window are not read,
+// so archived history stays compressed.
+func (c *CachedClient) LoadDailyBarsRange(symbol, from, to string) (*BarBatch, error) {
+	if from == "" || to == "" || from > to {
+		return nil, fmt.Errorf("facade: invalid daily-bars window %q..%q", from, to)
+	}
+	return c.loadDailyBars(symbol, from, to)
+}
+
+// loadDailyBars merges symbol's cached requests; an empty from/to reads all.
+func (c *CachedClient) loadDailyBars(symbol, from, to string) (*BarBatch, error) {
 	component, err := safeCacheComponent(symbol)
 	if err != nil {
 		return nil, err
@@ -103,6 +123,9 @@ func (c *CachedClient) LoadDailyBars(symbol string) (*BarBatch, error) {
 	byDate := make(map[string]model.Bar)
 	result := &BarBatch{Symbol: symbol}
 	for _, path := range paths {
+		if from != "" && !requestOverlaps(filepath.Base(path), from, to) {
+			continue
+		}
 		var batch BarBatch
 		if err := c.store.Read(path, &batch); err != nil {
 			return nil, err
@@ -117,6 +140,9 @@ func (c *CachedClient) LoadDailyBars(symbol string) (*BarBatch, error) {
 			result.FirstTradeDate = batch.FirstTradeDate
 		}
 		for _, bar := range batch.Bars {
+			if from != "" && (bar.Date < from || bar.Date > to) {
+				continue
+			}
 			byDate[bar.Date] = bar
 		}
 	}
@@ -128,6 +154,24 @@ func (c *CachedClient) LoadDailyBars(symbol string) (*BarBatch, error) {
 		return result.Bars[i].Date < result.Bars[j].Date
 	})
 	return result, nil
+}
+
+// requestOverlaps reports whether a `<start>_<end>_<adjusted>.json` request
+// name covers any day of [from, to]. A name it cannot parse is read.
+func requestOverlaps(name, from, to string) bool {
+	parts := strings.SplitN(name, "_", 3)
+	if len(parts) < 3 {
+		return true
+	}
+	start, err := time.Parse(DAILY_BARS_REQUEST_LAYOUT, parts[0])
+	if err != nil {
+		return true
+	}
+	end, err := time.Parse(DAILY_BARS_REQUEST_LAYOUT, parts[1])
+	if err != nil {
+		return true
+	}
+	return start.Format("2006-01-02") <= to && end.Format("2006-01-02") >= from
 }
 
 func (c *CachedClient) readDailyBars(path string) (*BarBatch, error) {
@@ -145,8 +189,8 @@ func dailyBarsCachePath(symbol string, start, end time.Time, adjusted bool) (str
 	}
 	request := fmt.Sprintf(
 		"%s_%s_%t.json",
-		start.UTC().Format("20060102T150405Z"),
-		end.UTC().Format("20060102T150405Z"),
+		start.UTC().Format(DAILY_BARS_REQUEST_LAYOUT),
+		end.UTC().Format(DAILY_BARS_REQUEST_LAYOUT),
 		adjusted,
 	)
 	return filepath.Join(

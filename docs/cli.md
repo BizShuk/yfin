@@ -9,6 +9,8 @@ yfin
 ├── config                (cmd/admin)
 ├── version               (cmd/admin)
 ├── batch                 (cmd/dispatch)
+├── cache archive         (cmd/cache)
+├── central-bank          (cmd/centralbank)
 ├── fundamentals          (cmd/fundamentals)
 ├── comprehensive-stats   (cmd/fundamentals)
 ├── comprehensive-profile (cmd/fundamentals)
@@ -293,6 +295,24 @@ yfin mops --report t163sb20 --market sii --from 2026Q3 --refresh
 ```bash
 yfin central-bank
 yfin central-bank --country US,TW,XM --refresh
+```
+
+### `cache archive`
+
+把檔案日期早於 `--older-than` 的 raw `<name>.json` 換成 `<name>.json.gz`. 檔案日期取檔名的 `YYYY-MM-DD` (如 `AAPL.2026-12-11.json`) 或開頭的 `YYYYMMDD` (如 `20261211_<hash>.json`), 都沒有時用 mtime. 每檔先寫 `.gz.tmp`, fsync, 解壓後與原檔逐 byte 比對並確認是合法 JSON, 再 rename 成 `.gz`, 最後才刪 `.json`; 任一檔失敗即停止並回 non-zero, 原檔保留.
+
+讀取端透明: yfin 找不到 `<name>.json` 時讀 `<name>.json.gz`, 列目錄時兩者都以 `.json` 名稱出現 (並存時以 `.json` 為準), 重新寫入 `.json` 會刪掉同名 `.gz`. 所以已歸檔的請求仍是 cache hit, 不會重抓.
+
+| 旗標 | 型別 | 預設值 | 說明 |
+| --- | --- | --- | --- |
+| `--raw-dir` | string | `""` | Raw cache 根目錄 (預設 `<app data dir>/raw`) |
+| `--older-than` | string | `365d` | 保存期, `<N>d` 或 Go duration (`720h`) |
+| `--dir` | string (可重複) | 整個 raw root | 只歸檔這些 raw-root 相對目錄 (遞迴) |
+| `--dry-run` | bool | `false` | 只計算會歸檔的檔數與大小 |
+
+```bash
+yfin cache archive --raw-dir ~/.config/stock/data/raw --older-than 365d --dir twse --dir tpex --dry-run
+yfin cache archive --raw-dir ~/.config/stock/data/raw --older-than 365d --dir twse --dir tpex
 ```
 
 ### `batch`

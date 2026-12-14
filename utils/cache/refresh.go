@@ -34,11 +34,13 @@ func ShouldSkip(command, ticker string, force bool, rawDir string, now time.Time
 	if tier == "" {
 		tier = "daily"
 	}
-	matches, _ := filepath.Glob(filepath.Join(rawDir, command, ticker+".*.json"))
+	pattern := filepath.Join(rawDir, command, ticker+".*"+JSON_EXT)
+	plain, _ := filepath.Glob(pattern)
+	archived, _ := filepath.Glob(pattern + GZIP_EXT)
 	var newest time.Time
-	for _, f := range matches {
-		base := filepath.Base(f)
-		stem := base[:len(base)-len(".json")]
+	for _, f := range append(plain, archived...) {
+		base, _ := LogicalName(filepath.Base(f))
+		stem := base[:len(base)-len(JSON_EXT)]
 		if len(stem) <= len(ticker)+1 {
 			continue
 		}

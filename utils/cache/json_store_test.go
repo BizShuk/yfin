@@ -1,6 +1,8 @@
 package cache
 
 import (
+	"bytes"
+	"compress/gzip"
 	"errors"
 	"io/fs"
 	"os"
@@ -69,4 +71,60 @@ func TestJSONStoreRejectsPathsOutsideRoot(t *testing.T) {
 			require.Error(t, err)
 		})
 	}
+}
+
+func gzipFile(t *testing.T, path string) {
+	t.Helper()
+	body, err := os.ReadFile(path)
+	require.NoError(t, err)
+	var buffer bytes.Buffer
+	writer := gzip.NewWriter(&buffer)
+	_, err = writer.Write(body)
+	require.NoError(t, err)
+	require.NoError(t, writer.Close())
+	require.NoError(t, os.WriteFile(path+GZIP_EXT, buffer.Bytes(), 0o644))
+	require.NoError(t, os.Remove(path))
+}
+
+func TestJSONStoreReadsAndListsArchivedDocuments(t *testing.T) {
+	store, err := NewJSONStore(t.TempDir())
+	require.NoError(t, err)
+	require.NoError(t, store.Write("twse/T86/20240102_a.json", map[string]int{"n": 1}))
+	require.NoError(t, store.Write("twse/T86/20261211_b.json", map[string]int{"n": 2}))
+	gzipFile(t, filepath.Join(store.Root(), "twse/T86/20240102_a.json"))
+
+	var got map[string]int
+	require.NoError(t, store.Read("twse/T86/20240102_a.json", &got))
+	require.Equal(t, map[string]int{"n": 1}, got)
+
+	paths, err := store.List("twse/T86")
+	require.NoError(t, err)
+	require.Equal(t, []string{"twse/T86/20240102_a.json", "twse/T86/20261211_b.json"}, paths)
+}
+
+func TestJSONStoreListsPlainAndArchivedTwinOnce(t *testing.T) {
+	store, err := NewJSONStore(t.TempDir())
+	require.NoError(t, err)
+	require.NoError(t, store.Write("d/x.json", map[string]int{"n": 1}))
+	gzipFile(t, filepath.Join(store.Root(), "d/x.json"))
+	require.NoError(t, os.WriteFile(filepath.Join(store.Root(), "d/x.json"), []byte(`{"n":2}`), 0o644))
+
+	paths, err := store.List("d")
+	require.NoError(t, err)
+	require.Equal(t, []string{"d/x.json"}, paths)
+
+	var got map[string]int
+	require.NoError(t, store.Read("d/x.json", &got))
+	require.Equal(t, 2, got["n"], "plain .json wins over its archived twin")
+}
+
+func TestJSONStoreWriteRemovesArchivedTwin(t *testing.T) {
+	store, err := NewJSONStore(t.TempDir())
+	require.NoError(t, err)
+	require.NoError(t, store.Write("d/x.json", map[string]int{"n": 1}))
+	gzipFile(t, filepath.Join(store.Root(), "d/x.json"))
+
+	require.NoError(t, store.Write("d/x.json", map[string]int{"n": 3}))
+	_, err = os.Stat(filepath.Join(store.Root(), "d/x.json.gz"))
+	require.True(t, errors.Is(err, fs.ErrNotExist))
 }

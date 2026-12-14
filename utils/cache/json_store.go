@@ -2,16 +2,28 @@
 package cache
 
 import (
+	"compress/gzip"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 )
 
-// JSONStore persists JSON documents below one fixed root.
+// JSON_EXT is the extension of a hot cache document; GZIP_EXT is appended to
+// it when the document is archived (`<name>.json.gz`).
+const (
+	JSON_EXT = ".json"
+	GZIP_EXT = ".gz"
+)
+
+// JSONStore persists JSON documents below one fixed root. Callers address a
+// document by its logical `.json` path; an archived `.json.gz` twin is read
+// and listed under that same path.
 type JSONStore struct {
 	root string
 }
@@ -36,13 +48,14 @@ func (s *JSONStore) Root() string {
 	return s.root
 }
 
-// Read decodes one JSON document.
+// Read decodes one JSON document, falling back to its archived `.gz` twin
+// when the plain file does not exist.
 func (s *JSONStore) Read(relativePath string, destination any) error {
 	path, err := s.resolve(relativePath)
 	if err != nil {
 		return err
 	}
-	body, err := os.ReadFile(path)
+	body, err := readDocument(path)
 	if err != nil {
 		return fmt.Errorf("cache: read %s: %w", relativePath, err)
 	}
@@ -92,10 +105,14 @@ func (s *JSONStore) Write(relativePath string, value any) error {
 	if err := os.Rename(temporaryPath, path); err != nil {
 		return fmt.Errorf("cache: replace %s: %w", relativePath, err)
 	}
+	if err := os.Remove(path + GZIP_EXT); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("cache: remove archived %s: %w", relativePath, err)
+	}
 	return nil
 }
 
-// List returns direct JSON children of relativeDir as root-relative paths.
+// List returns direct JSON children of relativeDir as root-relative logical
+// `.json` paths; an archived `.json.gz` appears once under its `.json` name.
 func (s *JSONStore) List(relativeDir string) ([]string, error) {
 	dir, err := s.resolve(relativeDir)
 	if err != nil {
@@ -105,15 +122,66 @@ func (s *JSONStore) List(relativeDir string) ([]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("cache: list %s: %w", relativeDir, err)
 	}
+	seen := make(map[string]struct{}, len(entries))
 	paths := make([]string, 0, len(entries))
 	for _, entry := range entries {
-		if entry.IsDir() || filepath.Ext(entry.Name()) != ".json" {
+		if entry.IsDir() {
 			continue
 		}
-		paths = append(paths, filepath.Join(filepath.Clean(relativeDir), entry.Name()))
+		name, ok := LogicalName(entry.Name())
+		if !ok {
+			continue
+		}
+		if _, dup := seen[name]; dup {
+			continue
+		}
+		seen[name] = struct{}{}
+		paths = append(paths, filepath.Join(filepath.Clean(relativeDir), name))
 	}
 	sort.Strings(paths)
 	return paths, nil
+}
+
+// LogicalName maps a cache file name (`x.json` or `x.json.gz`) to its logical
+// `.json` name; ok is false for any other file.
+func LogicalName(name string) (string, bool) {
+	name = strings.TrimSuffix(name, GZIP_EXT)
+	if filepath.Ext(name) != JSON_EXT {
+		return "", false
+	}
+	return name, true
+}
+
+// readDocument returns path's bytes, or the decompressed bytes of path.gz
+// when path does not exist; a missing pair keeps fs.ErrNotExist.
+func readDocument(path string) ([]byte, error) {
+	body, err := os.ReadFile(path)
+	if err == nil || !errors.Is(err, fs.ErrNotExist) {
+		return body, err
+	}
+	archived, gzErr := os.Open(path + GZIP_EXT)
+	if errors.Is(gzErr, fs.ErrNotExist) {
+		return nil, err
+	}
+	if gzErr != nil {
+		return nil, gzErr
+	}
+	defer archived.Close()
+	return ReadGzip(archived)
+}
+
+// ReadGzip returns the decompressed content of one gzip stream.
+func ReadGzip(r io.Reader) ([]byte, error) {
+	reader, err := gzip.NewReader(r)
+	if err != nil {
+		return nil, fmt.Errorf("open gzip: %w", err)
+	}
+	defer reader.Close()
+	body, err := io.ReadAll(reader)
+	if err != nil {
+		return nil, fmt.Errorf("decompress gzip: %w", err)
+	}
+	return body, nil
 }
 
 func (s *JSONStore) resolve(relativePath string) (string, error) {

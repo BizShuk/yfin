@@ -96,6 +96,8 @@ flowchart TD
     - `cached_client.go` / `cached_exchange.go` (TWSE 與 TPEx 共用) / `cached_foundation.go` /
       `raw_cache.go`: downstream 傳入 raw root；yfin 擁有 read-through policy、
       request identity、atomic JSON persistence 與 legacy artifact reads。
+      `CachedClient.LoadDailyBarsRange` 只讀請求檔名 `<start>_<end>_<adjusted>.json`
+      與 `[from,to]` 重疊的 bars，讓每日 window 更新不必解壓已歸檔的歷史。
     - `twse.go` / `twse_dispatch.go`: `TwseClient` 不透明 handle（含建構、`Dispatch`、no-data 判定）/ endpoint registry 與 fetcher map。
     - `mops.go`: `MopsClient` 與 `CachedMopsClient`（含 0.5 QPS、300s timeout 與 gzip header 設定）、`ValidateMopsRequest`、`MopsCachePath` 與 `MopsSummary`/`MopsTable` alias；持久化至 `<rawRoot>/mops/<report>/<market>_<YYYY>Q<n>.json`。
     - `central_bank.go`: `CentralBankClient` 與 `CachedCentralBankClient`（1 QPS、60s timeout、32 MiB body cap）、`PolicyRate*` alias；每日一份 2010-01-01 起的完整快照持久化至 `<rawRoot>/central-bank/policy-rates/<YYYY-MM-DD>.json`，部分失敗不快取。
@@ -111,6 +113,9 @@ flowchart TD
     - `utils/httpx/`: Resilient HTTP client — 單一共享 `http.Client` 與 connection pool，依 hostname 選用 immutable `HostProfile` 的 limiter、response body cap、request defaults 與 endpoint tag；未註冊主機沿用 `Config`。Breakers 仍獨立依 authority 加 optional context-only logical group 分組，不與 profile identity 合併。每個含 retries 的 logical request 只記錄一次最終 outcome。
     - `utils/cache/`: Root-confined atomic JSON store 與 refresh-frequency cache
       (daily/monthly/quarterly/annually)，以最新有效 artifact 判 freshness。
+      Store 以邏輯 `.json` 路徑定址：`.json` 不存在時讀同名 `.json.gz`，List 兩者只列一次
+      (並存時 `.json` 為準)，Write 後刪除同名 `.gz`；`Archive` 把超過保存期的檔案壓成
+      `.json.gz` (tmp + fsync + 逐 byte 驗證後 rename，原檔最後才刪)。
     - `utils/obsv/`: Structured logging (stdlib `slog`) + OpenTelemetry no-op tracer + active HTTP Prometheus metrics。不得定義或保留 publisher/session 相關 spans、metrics 或 dashboards（由 `TestObservabilityDoesNotDefineRemovedPublisherOrSessionTelemetry` 與 `TestCurrentMonitoringDoesNotReferenceRemovedPublisherOrSessionSurfaces` 驗證）。
 - `config/`: Top-level YAML/JSON loader（由 `gosdk/config` 合併後的 `viper` 設定或明確檔案路徑 `os.ReadFile` + `yaml.Unmarshal` 載入，再做 env-var interpolation + struct mapping + validation）— `config.Config` / `config.NewLoader` / `config.CreateEffectiveConfig` / `config.DefaultSettingsJSON`。一個 config section 一個檔案；`loader.go` 只管讀檔與插值，`adapters.go` 只管轉成 HTTP/scrape/FX 下游型別。只可 import `utils/httpx`，不得 import `svc/*`。預設設定由 `config/example`（`settings.example.json` + `.env.example`）嵌入並註冊至 `gosdk/cmd/config`。
 - `config/example/`: 嵌入預設設定（`settings.example.json` 與 `.env.example`）並透過 `init()` 註冊至 `gosdk/cmd/config` 供 `yfin config default` 使用。屬於 leaf package，僅允許 `cmd` 與 `cmd/soak` import，避免影響外部 library consumer 的 app name 與預設值。
@@ -123,6 +128,7 @@ flowchart TD
       universe 位於 `cmd/dispatch/ticker_list.csv`，atomic artifacts 寫入
       `~/.config/yfin/data/raw/`；任一 `failed` command 令 CLI 回 non-zero。
     - `cmd/format/`: **共用** 的 comprehensive-\* DTO → stdout formatter（`ComprehensiveStatistics` / `ComprehensiveProfile` / `ComprehensiveFinancials`），一個 DTO 一個檔案。`cmd/fundamentals` 與 `cmd/scrape` 都由此取用；此套件只 import `model/`，是 leaf。
+    - `cmd/cache/`: `cache archive` (flags: `--raw-dir` / `--older-than` / `--dir` / `--dry-run`)，呼叫 `utils/cache` 的 `JSONStore.Archive`；liva 每週排程見根目錄 `ecosystem.config.js`。
     - `cmd/fundamentals/`: `fundamentals`, `comprehensive-stats`, `comprehensive-profile`.
     - `cmd/market/`: `pull`, `quote`；多 symbol fetch 使用保留輸入順序的 bounded worker pool，worker 數為 CLI/YAML global limit、YAML per-host limit 與 item count 的最小值。
     - `cmd/mops/`: `mops` (flags: `--report` / `--market` / `--from` / `--to` / `--raw-dir` / `--refresh` / `--timeout`). 只 import `facade` 與 `gosdk/config`，透過 `facade.NewCachedMopsClient` 下載並快取季度財報彙總。

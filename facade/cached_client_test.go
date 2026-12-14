@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/bizshuk/yfin/model"
+	cacheutil "github.com/bizshuk/yfin/utils/cache"
 	"github.com/stretchr/testify/require"
 )
 
@@ -140,4 +142,64 @@ func TestCachedClientLoadDailyBarsMissing(t *testing.T) {
 	_, err = client.LoadDailyBars("MSFT")
 	require.Error(t, err)
 	require.True(t, errors.Is(err, fs.ErrNotExist))
+}
+
+func TestCachedClientLoadDailyBarsRangeReadsOnlyOverlappingRequests(t *testing.T) {
+	root := t.TempDir()
+	upstream := &fakeDailyBarsFetcher{}
+	client, err := newCachedClient(root, upstream)
+	require.NoError(t, err)
+
+	upstream.batch = &BarBatch{Symbol: "2330.TW", Bars: []model.Bar{
+		{Date: "2026-07-01", Close: 1000}, {Date: "2026-07-07", Close: 1007},
+	}}
+	_, err = client.FetchDailyBars(context.Background(), "2330.TW",
+		time.Date(2026, 7, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 7, 8, 0, 0, 0, 0, time.UTC), true, "")
+	require.NoError(t, err)
+	upstream.batch = &BarBatch{Symbol: "2330.TW", Bars: []model.Bar{
+		{Date: "2026-07-07", Close: 1008}, {Date: "2026-07-14", Close: 1014},
+	}}
+	_, err = client.FetchDailyBars(context.Background(), "2330.TW",
+		time.Date(2026, 7, 7, 0, 0, 0, 0, time.UTC), time.Date(2026, 7, 15, 0, 0, 0, 0, time.UTC), true, "")
+	require.NoError(t, err)
+
+	// An old request outside the window is never opened.
+	old := filepath.Join(root, "yahoo/bars/v4/2330.TW/20200101T000000Z_20200108T000000Z_true.json.gz")
+	require.NoError(t, os.WriteFile(old, []byte("not gzip"), 0o644))
+
+	got, err := client.LoadDailyBarsRange("2330.TW", "2026-07-07", "2026-07-10")
+	require.NoError(t, err)
+	require.Len(t, got.Bars, 1)
+	require.Equal(t, "2026-07-07", got.Bars[0].Date)
+	require.Equal(t, 1008.0, got.Bars[0].Close)
+
+	_, err = client.LoadDailyBarsRange("2330.TW", "2026-07-10", "2026-07-01")
+	require.Error(t, err)
+}
+
+func TestCachedClientArchivedRequestIsCacheHit(t *testing.T) {
+	root := t.TempDir()
+	upstream := &fakeDailyBarsFetcher{batch: &BarBatch{Symbol: "AAPL", Bars: []model.Bar{{Date: "2024-01-02", Close: 1}}}}
+	client, err := newCachedClient(root, upstream)
+	require.NoError(t, err)
+	start := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
+	end := time.Date(2024, 1, 8, 0, 0, 0, 0, time.UTC)
+	_, err = client.FetchDailyBars(context.Background(), "AAPL", start, end, true, "")
+	require.NoError(t, err)
+
+	store, err := cacheutil.NewJSONStore(root)
+	require.NoError(t, err)
+	stats, err := store.Archive([]string{"yahoo"}, time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC), false)
+	require.NoError(t, err)
+	require.Equal(t, 1, stats.Files)
+
+	upstream.err = errors.New("network must not be called")
+	got, err := client.FetchDailyBars(context.Background(), "AAPL", start, end, true, "")
+	require.NoError(t, err)
+	require.Equal(t, 1, upstream.calls)
+	require.Equal(t, "2024-01-02", got.Bars[0].Date)
+
+	loaded, err := client.LoadDailyBars("AAPL")
+	require.NoError(t, err)
+	require.Len(t, loaded.Bars, 1)
 }

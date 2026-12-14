@@ -60,3 +60,13 @@ func TestShouldSkipUsesNewestArtifact(t *testing.T) {
 
 	require.True(t, ShouldSkip("history", "AAPL", false, root, now))
 }
+
+func TestShouldSkipSeesArchivedArtifact(t *testing.T) {
+	root := t.TempDir()
+	now := time.Date(2026, 6, 23, 0, 0, 0, 0, time.UTC)
+	cmdDir := filepath.Join(root, "income")
+	require.NoError(t, os.MkdirAll(cmdDir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(cmdDir, "AAPL.2026-04-02.json.gz"), []byte("x"), 0o644))
+
+	require.True(t, ShouldSkip("income", "AAPL", false, root, now))
+}
