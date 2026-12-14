@@ -128,7 +128,7 @@ flowchart TD
       universe 位於 `cmd/dispatch/ticker_list.csv`，atomic artifacts 寫入
       `~/.config/yfin/data/raw/`；任一 `failed` command 令 CLI 回 non-zero。
     - `cmd/format/`: **共用** 的 comprehensive-\* DTO → stdout formatter（`ComprehensiveStatistics` / `ComprehensiveProfile` / `ComprehensiveFinancials`），一個 DTO 一個檔案。`cmd/fundamentals` 與 `cmd/scrape` 都由此取用；此套件只 import `model/`，是 leaf。
-    - `cmd/cache/`: `cache archive` (flags: `--raw-dir` / `--older-than` / `--dir` / `--dry-run`)，呼叫 `utils/cache` 的 `JSONStore.Archive`；liva 每週排程見根目錄 `ecosystem.config.js`。
+    - `cmd/cache/`: `cache archive` (flags: `--raw-dir` / `--older-than` / `--dir` / `--dry-run`)，呼叫 `utils/cache` 的 `JSONStore.Archive`；liva 每週排程在 Stock `ecosystem.config.js`。
     - `cmd/fundamentals/`: `fundamentals`, `comprehensive-stats`, `comprehensive-profile`.
     - `cmd/market/`: `pull`, `quote`；多 symbol fetch 使用保留輸入順序的 bounded worker pool，worker 數為 CLI/YAML global limit、YAML per-host limit 與 item count 的最小值。
     - `cmd/mops/`: `mops` (flags: `--report` / `--market` / `--from` / `--to` / `--raw-dir` / `--refresh` / `--timeout`). 只 import `facade` 與 `gosdk/config`，透過 `facade.NewCachedMopsClient` 下載並快取季度財報彙總。
