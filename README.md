@@ -212,7 +212,7 @@ stateDiagram-v2
 首次建置與執行期目錄初始化 (Go 版本依 [go.mod](go.mod), 任務定義見 [package.json](package.json)):
 
 ```bash
-pnpm run run:setup && pnpm run build && ./bin/yfin config default
+pnpm run run:setup && pnpm run install && yfin config default
 ```
 
 CLI 與 SDK 快速起手 (完整命令旗標, 爬蟲, TWSE, MOPS, 批次與壓測見 [CLI 指南與命令參考](docs/cli.md) 與 [API 參考](docs/api/reference.md)):
