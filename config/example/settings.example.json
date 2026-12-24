@@ -3,6 +3,28 @@
     "env": "dev",
     "run_id": ""
   },
+
+  "observability": {
+    "logs": {
+      "level": "info"
+    },
+    "metrics": {
+      "prometheus": {
+        "enabled": true,
+        "addr": ":9090"
+      }
+    },
+    "tracing": {
+      "otlp": {
+        "enabled": true,
+        "endpoint": "http://localhost:4317",
+        "sample_ratio": 0.05
+      }
+    }
+  },
+
+  "secrets": [],
+
   "yahoo": {
     "base_url": "https://query2.finance.yahoo.com",
     "timeout_ms": 6000,
@@ -10,6 +32,19 @@
     "max_conns_per_host": 64,
     "user_agent": "yfin/1.x"
   },
+  "scrape": {
+    "enabled": true,
+    "robots_policy": "enforce",
+    "cache_ttl_ms": 60000,
+    "endpoints": {
+      "key_statistics": true,
+      "financials": true,
+      "analysis": true,
+      "profile": true,
+      "news": true
+    }
+  },
+
   "concurrency": {
     "global_workers": 64,
     "per_host_workers": 32
@@ -29,6 +64,7 @@
     "minimum_requests": 10,
     "reset_timeout_ms": 30000
   },
+
   "markets": {
     "allowed_intervals": [
       "1d"
@@ -59,36 +95,5 @@
       "backoff_max_delay_ms": 4000,
       "circuit_reset_ms": 30000
     }
-  },
-  "scrape": {
-    "enabled": true,
-    "robots_policy": "enforce",
-    "cache_ttl_ms": 60000,
-    "endpoints": {
-      "key_statistics": true,
-      "financials": true,
-      "analysis": true,
-      "profile": true,
-      "news": true
-    }
-  },
-  "observability": {
-    "logs": {
-      "level": "info"
-    },
-    "metrics": {
-      "prometheus": {
-        "enabled": true,
-        "addr": ":9090"
-      }
-    },
-    "tracing": {
-      "otlp": {
-        "enabled": true,
-        "endpoint": "http://localhost:4317",
-        "sample_ratio": 0.05
-      }
-    }
-  },
-  "secrets": []
+  }
 }
