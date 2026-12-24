@@ -3,7 +3,7 @@ module github.com/bizshuk/yfin
 go 1.26.0
 
 require (
-	github.com/bizshuk/gosdk/v2 v2.0.7
+	github.com/bizshuk/gosdk/v2 v2.0.26
 	github.com/go-viper/mapstructure/v2 v2.4.0
 	github.com/prometheus/client_golang v1.23.2
 	github.com/spf13/cobra v1.10.1
